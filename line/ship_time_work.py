@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app_support.claude_sessions import new_session_link as claude_desktop_link
+from app_support.work_on_this import new_session_link as claude_desktop_link
 
 from line.ship_time import RECORD_NAME, read_the_record
 
