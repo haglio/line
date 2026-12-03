@@ -22,6 +22,7 @@ from app_support.integration_runs import (
     RunRecord,
     kind_of,
 )
+from app_support.local_time import when_words
 from shared_ui import tooltip_look
 from shared_ui.icons_svg import svg_icon
 from shared_ui.palette import (
@@ -166,8 +167,8 @@ def _state_words(run: Run) -> str:
 def _clock(when: datetime, now: datetime | None = None) -> str:
     local = when.astimezone()
     if now is not None and local.date() != now.astimezone().date():
-        return local.strftime("%a %H:%M")
-    return local.strftime("%H:%M")
+        return when_words(local, now.astimezone())
+    return f"{local:%H:%M}"
 
 
 def _span(seconds: float | None) -> str:

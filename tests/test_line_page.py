@@ -808,3 +808,21 @@ def test_the_page_never_opens_the_records_of_runs_that_joined_days_before_the_vi
     runs = line_page.runs_in_view(tmp_path, since=minute(-60), now=minute(60))
 
     assert [run.who for run in runs] == ["run 1", "run 0"]
+
+
+def _here(*parts: int) -> datetime:
+    return datetime(*parts).astimezone()
+
+
+def test_a_time_from_today_reads_as_the_clock_alone():
+    assert line_page._clock(_here(2026, 12, 2, 9, 5), now=_here(2026, 12, 2, 15, 34)) == "09:05"
+
+
+def test_a_time_from_yesterday_reads_yesterday_with_its_date():
+    assert line_page._clock(_here(2026, 12, 1, 15, 34), now=_here(2026, 12, 2, 10, 0)) == (
+        "Yesterday 2026/12/01 15:34")
+
+
+def test_an_older_time_reads_its_weekday_with_its_date():
+    assert line_page._clock(_here(2026, 11, 30, 15, 34), now=_here(2026, 12, 2, 10, 0)) == (
+        "Mon 2026/11/30 15:34")
