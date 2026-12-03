@@ -50,7 +50,7 @@ from shared_ui.spacing import (
 )
 from shared_ui.type_scale import FONT_UI, SIZE_BODY, SIZE_SMALL, in_pixels
 
-from line.page_words import escaped, tip
+from line.page_words import LABEL_BREAK, escaped, tip
 from line.session_lifetimes import SEEN_SESSIONS, Lifetime, app_sessions, archive_moments, lifetimes
 from line.ship_time_row import (
     NOTHING_AROUND_THE_CHART,
@@ -107,7 +107,7 @@ class Run:
         return (self.ended or now) >= since
 
     def waited_s(self, now: datetime) -> float:
-        return ((self.got_the_machine or now) - self.joined).total_seconds()
+        return ((self.got_the_machine or self.ended or now) - self.joined).total_seconds()
 
     def ran_s(self, now: datetime) -> float | None:
         return ((self.ended or now) - self.got_the_machine).total_seconds() if self.got_the_machine else None
@@ -176,6 +176,17 @@ def _span(seconds: float | None) -> str:
         return "unknown"
     hours, minutes = divmod(round(seconds / 60), 60)
     return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+
+
+def _stretch_line(label: str, began: datetime, ended: datetime | None, seconds: float | None, now: datetime) -> str:
+    return f"{label}{LABEL_BREAK}{_clock(began, now)} - {_clock(ended, now) if ended else 'now'} ({_span(seconds)})"
+
+
+def _waited_and_ran_lines(run: Run, now: datetime) -> list[str]:
+    waited = _stretch_line("Waited", run.joined, run.got_the_machine or run.ended, run.waited_s(now), now)
+    if run.got_the_machine is None:
+        return [waited, f"Ran{LABEL_BREAK}not yet"]
+    return [waited, _stretch_line("Ran", run.got_the_machine, run.ended, run.ran_s(now), now)]
 
 
 BARS_H = 30
@@ -429,11 +440,9 @@ def _chart(runs: list[Run], now: datetime, hours: int, rows: Rows) -> str:
         left, right = x(run.joined), max(x(end), x(run.joined) + 3)
         hit_left = left - max(0.0, SMALLEST_HIT - (right - left)) / 2
         split = min(right, x(run.got_the_machine)) if run.got_the_machine else right
-        ran = run.ran_s(now)
         run_tip = tip(_state_words(run), [
             row_of[id(run)], run.what,
-            f"Joined {_clock(run.joined, now)}, ended {_clock(end, now) if run.ended else 'now'}",
-            f"Waited {_span(run.waited_s(now))}, ran " + (_span(ran) if ran is not None else "not yet")])
+            *_waited_and_ran_lines(run, now)])
         group = f"<g class='run {run.verdict.replace(' ', '-')}' data-tip='{run_tip}'>"
         parts.append(f"{group}<rect class=hit x={hit_left:.1f} y={top} width={max(right - left, SMALLEST_HIT):.1f} "
                      f"height={BARS_H}></rect>"
@@ -540,6 +549,8 @@ main {{ max-width:1140px; margin:0 auto }}
 pattern .dot {{ fill:var(--muted) }}
 #tip {{ position:fixed; z-index:2; pointer-events:none; {tooltip_look.web_box()}; display:none; max-width:320px }}
 #tip strong {{ display:block }}
+#tip .labeled {{ display:grid; grid-template-columns:auto 1fr; column-gap:{GAP_SMALL}px }}
+#tip .label {{ text-align:right }}
 """
 
 SCRIPT = """
@@ -559,10 +570,27 @@ document.querySelectorAll('[data-tip]').forEach(run => {
     const strong = document.createElement('strong');
     strong.textContent = head;
     tip.append(strong);
+    let labeled = null;
     for (const line of lines) {
-      const row = document.createElement('div');
-      row.textContent = line;
-      tip.append(row);
+      const [label, ...rest] = line.split('\\t');
+      if (!rest.length) {
+        labeled = null;
+        const row = document.createElement('div');
+        row.textContent = line;
+        tip.append(row);
+        continue;
+      }
+      if (!labeled) {
+        labeled = document.createElement('div');
+        labeled.className = 'labeled';
+        tip.append(labeled);
+      }
+      const name = document.createElement('span');
+      name.className = 'label';
+      name.textContent = label;
+      const body = document.createElement('span');
+      body.textContent = rest.join('\\t');
+      labeled.append(name, body);
     }
     tip.style.display = 'block';
     tip.style.left = Math.min(event.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
