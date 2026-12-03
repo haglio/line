@@ -4,6 +4,7 @@ import html
 from datetime import date
 
 NO_VALUE = "\N{EN DASH}"
+LABEL_BREAK = "\t"
 
 
 def escaped(text: object) -> str:

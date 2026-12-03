@@ -826,3 +826,46 @@ def test_a_time_from_yesterday_reads_yesterday_with_its_date():
 def test_an_older_time_reads_its_weekday_with_its_date():
     assert line_page._clock(_here(2026, 11, 30, 15, 34), now=_here(2026, 12, 2, 10, 0)) == (
         "Mon 2026/11/30 15:34")
+
+
+def _tip_lines_of_the_only_run(runs: list, now: datetime) -> list[str]:
+    chart = _chart(line_page.render([], runs, now=now), hours=4)
+    tip = re.findall(r"<g class='run [\w-]+' data-tip='([^']*)'>", chart)[0]
+    return tip.split("|")[3:]
+
+
+def test_a_run_that_waited_and_ran_says_when_each_stretch_began_and_ended_and_how_long_it_lasted():
+    run = line_page.Run("quit faster", "the whole suite", _here(2026, 12, 2, 15, 39), _here(2026, 12, 2, 16, 26),
+                        exit_code=0, got_the_machine=_here(2026, 12, 2, 15, 56))
+
+    assert _tip_lines_of_the_only_run([run], _here(2026, 12, 2, 17, 0)) == [
+        "Waited\t15:39 - 15:56 (17 min)", "Ran\t15:56 - 16:26 (30 min)"]
+
+
+def test_a_run_still_in_line_has_waited_until_now_and_not_yet_ran():
+    run = line_page.Run("quit faster", "the whole suite", _here(2026, 12, 2, 15, 39))
+
+    assert _tip_lines_of_the_only_run([run], _here(2026, 12, 2, 15, 56)) == [
+        "Waited\t15:39 - now (17 min)", "Ran\tnot yet"]
+
+
+def test_a_run_with_the_machine_has_ran_until_now():
+    run = line_page.Run("quit faster", "the whole suite", _here(2026, 12, 2, 15, 39),
+                        got_the_machine=_here(2026, 12, 2, 15, 56))
+
+    assert _tip_lines_of_the_only_run([run], _here(2026, 12, 2, 16, 26)) == [
+        "Waited\t15:39 - 15:56 (17 min)", "Ran\t15:56 - now (30 min)"]
+
+
+def test_a_run_that_ended_without_the_machine_waited_until_it_ended_and_not_yet_ran():
+    run = line_page.Run("quit faster", "the whole suite", _here(2026, 12, 2, 15, 39), _here(2026, 12, 2, 15, 56))
+
+    assert _tip_lines_of_the_only_run([run], _here(2026, 12, 2, 17, 0)) == [
+        "Waited\t15:39 - 15:56 (17 min)", "Ran\tnot yet"]
+
+
+def test_the_labels_of_the_waited_and_ran_lines_sit_in_a_right_aligned_column_so_their_times_line_up():
+    assert r"line.split('\t')" in line_page.SCRIPT
+    column = re.search(r"#tip \.label \{([^}]*)\}", line_page.STYLE)[1]
+    assert "text-align:right" in column
+    assert "grid-template-columns:auto 1fr" in re.search(r"#tip \.labeled \{([^}]*)\}", line_page.STYLE)[1]
