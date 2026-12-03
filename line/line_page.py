@@ -22,7 +22,6 @@ from app_support.integration_runs import (
     RunRecord,
     kind_of,
 )
-from app_support.local_time import when_words
 from shared_ui import tooltip_look
 from shared_ui.icons_svg import svg_icon
 from shared_ui.palette import (
@@ -164,11 +163,8 @@ def _state_words(run: Run) -> str:
     return WAITING_IN_LINE if _state(run) == WAITING else VERDICT_WORDS[run.verdict]
 
 
-def _clock(when: datetime, now: datetime | None = None) -> str:
-    local = when.astimezone()
-    if now is not None and local.date() != now.astimezone().date():
-        return when_words(local, now.astimezone())
-    return f"{local:%H:%M}"
+def _clock(when: datetime) -> str:
+    return f"{when.astimezone():%H:%M}"
 
 
 def _span(seconds: float | None) -> str:
@@ -178,15 +174,15 @@ def _span(seconds: float | None) -> str:
     return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
 
 
-def _stretch_line(label: str, began: datetime, ended: datetime | None, seconds: float | None, now: datetime) -> str:
-    return f"{label}{LABEL_BREAK}{_clock(began, now)} - {_clock(ended, now) if ended else 'now'} ({_span(seconds)})"
+def _stretch_line(label: str, began: datetime, ended: datetime | None, seconds: float | None) -> str:
+    return f"{label}{LABEL_BREAK}{_clock(began)} - {_clock(ended) if ended else 'now'} ({_span(seconds)})"
 
 
 def _waited_and_ran_lines(run: Run, now: datetime) -> list[str]:
-    waited = _stretch_line("Waited", run.joined, run.got_the_machine or run.ended, run.waited_s(now), now)
+    waited = _stretch_line("Waited", run.joined, run.got_the_machine or run.ended, run.waited_s(now))
     if run.got_the_machine is None:
         return [waited, f"Ran{LABEL_BREAK}not yet"]
-    return [waited, _stretch_line("Ran", run.got_the_machine, run.ended, run.ran_s(now), now)]
+    return [waited, _stretch_line("Ran", run.got_the_machine, run.ended, run.ran_s(now))]
 
 
 BARS_H = 30
@@ -390,11 +386,11 @@ def _layout(runs_by_row: dict[str, list[Run]], now: datetime) -> Layout:
 def _session_dots(lifetime: Lifetime, middles: list[float], x: Callable[[datetime], float], now: datetime,
                   hours: int) -> Iterator[str]:
     start, end = x(lifetime.spawned), x(lifetime.archived or now)
-    ended = f"archived {_clock(lifetime.archived, now)}" if lifetime.archived else "still open"
+    ended = f"archived {_clock(lifetime.archived)}" if lifetime.archived else "still open"
     for middle in middles:
         yield (f"<rect class=session x={start:.1f} y={middle - SESSION_H / 2} width={end - start:.1f} "
                f"height={SESSION_H} fill='url(#dots-{hours})'><title>Session spawned "
-               f"{_clock(lifetime.spawned, now)}, {ended}</title></rect>")
+               f"{_clock(lifetime.spawned)}, {ended}</title></rect>")
 
 
 def _row_name(row: str, middle: float, place: int | None) -> Iterator[str]:

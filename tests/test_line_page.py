@@ -814,20 +814,6 @@ def _here(*parts: int) -> datetime:
     return datetime(*parts).astimezone()
 
 
-def test_a_time_from_today_reads_as_the_clock_alone():
-    assert line_page._clock(_here(2026, 12, 2, 9, 5), now=_here(2026, 12, 2, 15, 34)) == "09:05"
-
-
-def test_a_time_from_yesterday_reads_yesterday_with_its_date():
-    assert line_page._clock(_here(2026, 12, 1, 15, 34), now=_here(2026, 12, 2, 10, 0)) == (
-        "Yesterday 2026/12/01 15:34")
-
-
-def test_an_older_time_reads_its_weekday_with_its_date():
-    assert line_page._clock(_here(2026, 11, 30, 15, 34), now=_here(2026, 12, 2, 10, 0)) == (
-        "Mon 2026/11/30 15:34")
-
-
 def _tip_lines_of_the_only_run(runs: list, now: datetime) -> list[str]:
     chart = _chart(line_page.render([], runs, now=now), hours=4)
     tip = re.findall(r"<g class='run [\w-]+' data-tip='([^']*)'>", chart)[0]
@@ -840,6 +826,14 @@ def test_a_run_that_waited_and_ran_says_when_each_stretch_began_and_ended_and_ho
 
     assert _tip_lines_of_the_only_run([run], _here(2026, 12, 2, 17, 0)) == [
         "Waited\t15:39 - 15:56 (17 min)", "Ran\t15:56 - 16:26 (30 min)"]
+
+
+def test_a_run_from_before_midnight_still_shows_only_its_times():
+    run = line_page.Run("quit faster", "the whole suite", _here(2026, 12, 2, 23, 39), _here(2026, 12, 3, 0, 26),
+                        exit_code=0, got_the_machine=_here(2026, 12, 2, 23, 56))
+
+    assert _tip_lines_of_the_only_run([run], _here(2026, 12, 3, 1, 0)) == [
+        "Waited	23:39 - 23:56 (17 min)", "Ran	23:56 - 00:26 (30 min)"]
 
 
 def test_a_run_still_in_line_has_waited_until_now_and_not_yet_ran():
