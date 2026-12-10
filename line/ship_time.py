@@ -243,7 +243,12 @@ def _sessions_since(since: datetime, projects: Path, kept: dict[str, TranscriptR
             still_in_view[str(path)] = _read_on(path, found.st_size, kept.get(str(path)))
     kept.clear()
     kept.update(still_in_view)
-    return [read.session for read in still_in_view.values()]
+    fullest_copy = {}
+    for transcript, read in still_in_view.items():
+        session_id = Path(transcript).stem
+        if session_id not in fullest_copy or read.size > fullest_copy[session_id].size:
+            fullest_copy[session_id] = read
+    return [read.session for read in fullest_copy.values()]
 
 
 TRANSCRIPTS_READ_NAME = "ship_time_transcripts_read.json"

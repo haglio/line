@@ -417,6 +417,17 @@ def test_only_what_a_transcript_gained_since_the_last_measure_is_read(tmp_path):
     assert [(row["deliveries"], row["bug_reports"]) for row in _measured(tmp_path, kept)] == [(1, 1)]
 
 
+def test_a_session_whose_transcript_sits_in_two_project_folders_counts_once(tmp_path):
+    transcript = _a_transcript_that_ships(tmp_path)
+    with transcript.open("a", encoding="utf-8") as handle:
+        handle.write(his_message("ship it", T0) + "\n")
+    carried_on = tmp_path / "C--made-up-haglio-app--claude-worktrees-other" / transcript.name
+    carried_on.parent.mkdir()
+    carried_on.write_bytes(transcript.read_bytes())
+
+    assert [(row["deliveries"], row["bug_reports"]) for row in _measured(tmp_path, {})] == [(1, 1)]
+
+
 def test_a_transcript_unchanged_since_the_last_measure_is_not_read_again(tmp_path):
     transcript = _a_transcript_that_ships(tmp_path)
     with transcript.open("a", encoding="utf-8") as handle:
