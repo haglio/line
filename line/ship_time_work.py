@@ -5,8 +5,7 @@ from pathlib import Path
 from app_support.work_on_this import new_session_link as claude_desktop_link
 
 from line.ship_time import RECORD_NAME, WORK_ON_THIS_OPENING, read_the_record
-
-ASKED_AT = "https://line-work.invalid/"
+from line.ship_time_row import ASKED_AT, NUMBER_NAMES, shown_value
 
 WHERE_THE_TIME_GOES = (
     "Find where the time after his go-ahead went for that week's deliveries. The usual places are GitHub's checks and "
@@ -24,11 +23,6 @@ WHAT_TO_FIND = {"median_minutes": WHERE_THE_TIME_GOES, "slowest_tenth_minutes": 
                 "bug_reports": WHAT_GOT_THROUGH, "crashes": WHAT_GOT_THROUGH,
                 "to_production_median_minutes": WHERE_PRODUCTION_WAITED,
                 "to_production_slowest_tenth_minutes": WHERE_PRODUCTION_WAITED}
-NUMBER_WORDS = {"median_minutes": "median time from his acceptance (\"ship it\") to merged, in minutes",
-                "slowest_tenth_minutes": "slowest tenth from his acceptance (\"ship it\") to merged, in minutes",
-                "bug_reports": "bugs he reported", "crashes": "app crashes",
-                "to_production_median_minutes": "median wait from shipping to production Fun Time, in minutes",
-                "to_production_slowest_tenth_minutes": "slowest tenth of the waits for production Fun Time, in minutes"}
 
 
 def asked_for(url: str) -> tuple[str, str] | None:
@@ -44,7 +38,8 @@ def session_brief(number: str, week: str, value: object, before: object) -> str:
          "the time from his \"ship it\" to the change being delivered, measured beside the bugs he reports and the app "
          "crashes; he wants both faster delivery and fewer bugs and crashes."),
         "",
-        f"For the week {week} the {NUMBER_WORDS[number]} was {value}, worse than the {before} of the week before.",
+        f'For the week {week} "{NUMBER_NAMES[number]}" was {shown_value(number, value)}, worse than the '
+        f'{shown_value(number, before)} of the week before.',
         "",
         WHAT_TO_FIND[number],
         ("Fix what is in your power within the laws: a hook, a law, a tool, a script. A change to GitHub settings or "

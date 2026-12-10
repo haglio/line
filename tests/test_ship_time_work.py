@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from line import ship_time_work
 from line.ship_time import RECORD_NAME
+from line.ship_time_row import NUMBER_NAMES
 
 BEFORE = {"week": "2026-W43", "median_minutes": 84}
 LAST = {"week": "2026-W44", "median_minutes": 144}
@@ -34,8 +35,14 @@ def test_the_click_opens_a_new_claude_desktop_session_in_the_folder_with_its_bri
     asked = parse_qs(parts.query)
     assert f"{parts.scheme}://{parts.netloc}{parts.path}" == "claude://code/new"
     assert asked["folder"] == [str(FOLDER)]
-    assert "was 144, worse than the 84 of the week before" in asked["q"][0]
+    assert "was 144 min, worse than the 84 min of the week before" in asked["q"][0]
     assert ship_time_work.WHERE_THE_TIME_GOES in asked["q"][0]
+
+
+def test_the_brief_names_the_number_with_the_words_line_shows_for_it():
+    brief = ship_time_work.session_brief("to_production_slowest_tenth_minutes", "2026-W44", 420, 60)
+
+    assert f'"{NUMBER_NAMES["to_production_slowest_tenth_minutes"]}" was 420 min' in brief
 
 
 def test_a_week_with_nothing_before_it_opens_nothing(tmp_path):
