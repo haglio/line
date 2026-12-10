@@ -4,7 +4,7 @@ from pathlib import Path
 
 from app_support.work_on_this import new_session_link as claude_desktop_link
 
-from line.ship_time import RECORD_NAME, read_the_record
+from line.ship_time import RECORD_NAME, WORK_ON_THIS_OPENING, read_the_record
 
 ASKED_AT = "https://line-work.invalid/"
 
@@ -40,7 +40,7 @@ def asked_for(url: str) -> tuple[str, str] | None:
 
 def session_brief(number: str, week: str, value: object, before: object) -> str:
     return "\n".join([
-        ("He opened this session from the Work on this button beside a number in Line's Ship Time row. Ship Time is "
+        (f"{WORK_ON_THIS_OPENING} beside a number in Line's Ship Time row. Ship Time is "
          "the time from his \"ship it\" to the change being delivered, measured beside the bugs he reports and the app "
          "crashes; he wants both faster delivery and fewer bugs and crashes."),
         "",

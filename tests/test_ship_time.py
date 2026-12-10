@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from line import ship_time
+from line import ship_time, ship_time_work
 
 T0 = datetime(2026, 10, 5, 12, 0, tzinfo=UTC)
 
@@ -58,6 +58,33 @@ def test_a_program_that_stops_responding_is_a_bug_report_in_any_tense():
 def test_a_session_another_agent_opened_with_a_brief_is_not_his_bug_report():
     brief = ("A Claude agent spawned this task; the user has not read this brief. "
              "The crash in the satellite is fixed by ...")
+
+    assert not opened_with(brief).reports_a_bug
+
+
+def test_a_session_claude_desktop_started_from_another_session_is_not_his_bug_report():
+    brief = ("Background (from the session that started this one):\nThe satellite crashed after a lock.\n\n"
+             "Task:\nFind why.")
+
+    assert not opened_with(brief).reports_a_bug
+
+
+def test_a_session_fun_time_s_main_verifier_started_is_not_his_bug_report():
+    brief = ("Fun Time's main verifier started this session. It is a program on this machine, not him.\n"
+             "Tests failed on main after a change shipped.")
+
+    assert not opened_with(brief).reports_a_bug
+
+
+def test_a_session_line_s_work_on_this_button_opened_is_not_his_bug_report():
+    brief = ship_time_work.session_brief("bug_reports", "2026-W44", 9, 3)
+
+    assert not opened_with(brief).reports_a_bug
+
+
+def test_a_session_started_on_a_brief_kept_in_a_file_is_not_his_bug_report():
+    brief = ("Read C:/made/up/worktree/state/followups/_common.md and 2-crashes.md in the same folder, "
+             "and do what they say.")
 
     assert not opened_with(brief).reports_a_bug
 
