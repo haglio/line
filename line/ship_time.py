@@ -29,7 +29,13 @@ PULL_REQUEST = re.compile(r"https://github\.com/haglio/([\w.-]+)/pull/(\d+)")
 SOMETHING_BROKE = re.compile(
     r"\b(crash\w*|broke\w*|bug\w*|froze|freez\w*|stuck|h[au]ngs?|errors?|fail\w*|doesn'?t work|does not work"
     r"|not working|isn'?t working|stopped working|won'?t (start|open|play|load))\b", re.IGNORECASE)
-AGENT_BRIEF = re.compile(r"\b(agent spawned|spawned this task|this brief|claude agent)\b", re.IGNORECASE)
+WORK_ON_THIS_OPENING = "He opened this session from the Work on this button"
+STARTED_BY_AN_AGENT_OR_A_PROGRAM = re.compile(
+    r"\b(agent spawned|spawned this task|this brief|claude agent)\b"
+    r"|\(from the session that started this one\)"
+    r"|^Fun Time's main verifier started this session"
+    r"|^Read [A-Z]:/\S+ .*\bdo what (it|they) says?\b"
+    rf"|^{re.escape(WORK_ON_THIS_OPENING)}", re.IGNORECASE)
 SYSTEM_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 
 
@@ -43,7 +49,7 @@ class Session:
 
 
 def _reports_a_bug(first_words: str) -> bool:
-    return not AGENT_BRIEF.search(first_words) and bool(SOMETHING_BROKE.search(own_words(first_words)))
+    return not STARTED_BY_AN_AGENT_OR_A_PROGRAM.search(first_words.lstrip()) and bool(SOMETHING_BROKE.search(own_words(first_words)))
 
 
 def _when(record: dict) -> datetime:
