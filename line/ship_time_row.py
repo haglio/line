@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from types import MappingProxyType
 
 from shared_ui.alert import WORK_ON_THIS, WORK_ON_THIS_TIP
 from shared_ui.spacing import (
@@ -18,6 +19,8 @@ from shared_ui.type_scale import SIZE_BODY, SIZE_HEADING, SIZE_SMALL, in_pixels
 from line.page_words import NO_VALUE, day_words, escaped, minutes_words, monday_of, tip
 from line.ship_time import RECORD_NAME, ShipTimeRecord, read_the_record
 from line.ship_time_charts import (
+    BUGS_WORD,
+    CRASHES_WORD,
     MEDIAN_WORD,
     SLOWEST_WORD,
     TO_PRODUCTION_MEDIAN_WORD,
@@ -25,17 +28,17 @@ from line.ship_time_charts import (
     WEEKS_STYLE,
     weeks_section,
 )
-from line.ship_time_work import ASKED_AT
 
+ASKED_AT = "https://line-work.invalid/"
 MEDIAN = "median_minutes"
 SLOWEST_TENTH = "slowest_tenth_minutes"
 BUGS = "bug_reports"
 CRASHES = "crashes"
 TO_PRODUCTION_MEDIAN = "to_production_median_minutes"
 TO_PRODUCTION_SLOWEST_TENTH = "to_production_slowest_tenth_minutes"
-NUMBER_NAMES = {MEDIAN: MEDIAN_WORD, SLOWEST_TENTH: SLOWEST_WORD, TO_PRODUCTION_MEDIAN: TO_PRODUCTION_MEDIAN_WORD,
-                TO_PRODUCTION_SLOWEST_TENTH: TO_PRODUCTION_SLOWEST_WORD, BUGS: "Bugs you reported",
-                CRASHES: "App crashes"}
+NUMBER_NAMES = MappingProxyType({
+    MEDIAN: MEDIAN_WORD, SLOWEST_TENTH: SLOWEST_WORD, TO_PRODUCTION_MEDIAN: TO_PRODUCTION_MEDIAN_WORD,
+    TO_PRODUCTION_SLOWEST_TENTH: TO_PRODUCTION_SLOWEST_WORD, BUGS: BUGS_WORD, CRASHES: CRASHES_WORD})
 NAMES_IN_A_BOX = {MEDIAN: "Median time", SLOWEST_TENTH: "Slowest tenth", TO_PRODUCTION_MEDIAN: "Median time",
                   TO_PRODUCTION_SLOWEST_TENTH: "Slowest tenth", BUGS: "", CRASHES: ""}
 BOXES = (("Time from acceptance to merged", (MEDIAN, SLOWEST_TENTH)),
@@ -63,7 +66,7 @@ def _week_of(moment: datetime) -> str:
     return f"{year}-W{week:02d}"
 
 
-def _shown(key: str, value: float | None) -> str:
+def shown_value(key: str, value: float | None) -> str:
     if key in TIMES:
         return minutes_words(value)
     return NO_VALUE if value is None else str(value)
@@ -96,7 +99,7 @@ def numbers_of(last: dict, before: dict | None, keys=NUMBER_NAMES) -> list[Numbe
 def _change(number: NumberThisWeek) -> str:
     if number.before is None or number.value is None:
         return "<div class=number-change>No earlier week to compare</div>"
-    before = _shown(number.key, number.before)
+    before = shown_value(number.key, number.before)
     if number.got_worse:
         return (f"<div class=number-change><span class=worse>worse</span> than the week before</div>"
                 f"<div class=number-before>({before})</div>")
@@ -116,7 +119,7 @@ def _work_on_this(number: NumberThisWeek, week: str) -> str:
 def _number(number: NumberThisWeek, week: str) -> str:
     return (f"<div class=number data-tip='{tip(NUMBER_NAMES[number.key], [COUNTED_HOW[number.key]])}'>"
             f"<div class=number-name>{NAMES_IN_A_BOX[number.key]}</div>"
-            f"<div class=number-value>{_shown(number.key, number.value)}</div>{_change(number)}"
+            f"<div class=number-value>{shown_value(number.key, number.value)}</div>{_change(number)}"
             f"{_work_on_this(number, week)}</div>")
 
 
