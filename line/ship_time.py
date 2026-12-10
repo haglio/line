@@ -349,7 +349,7 @@ def not_shipped_again(incidents: list[dict], fun_time: Path, run=subprocess.run)
 RECORD_NAME = "ship_time.json"
 WEEKS_MEASURED_THE_FIRST_TIME = 26
 WEEKS_MEASURED_AFTER_THAT = 2
-MEASURED_LAST = "to_production_median_minutes"
+MEASURED_THE_WAY_IT_IS_TODAY = 2
 
 
 @dataclass(frozen=True)
@@ -366,25 +366,31 @@ def read_the_record(path: Path) -> ShipTimeRecord | None:
         return None
 
 
-def _measured_in_full(weeks: dict) -> bool:
-    return any(MEASURED_LAST in row for row in weeks.values())
+def _weeks_still_standing(path: Path, now: datetime) -> tuple[dict, bool]:
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8"))
+        weeks = kept["weeks"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}, False
+    if kept.get("measured_the_way") == MEASURED_THE_WAY_IT_IS_TODAY:
+        return weeks, True
+    first_measured_again = _week(_start_of_week(WEEKS_MEASURED_THE_FIRST_TIME, now), None)
+    return {week: row for week, row in weeks.items() if week < first_measured_again}, False
 
 
 def update_the_record(path: Path, *, projects: Path, fun_time: Path, run=subprocess.run,
                       now: datetime | None = None) -> None:
     now = now or datetime.now(UTC)
-    try:
-        weeks = json.loads(path.read_text(encoding="utf-8"))["weeks"]
-    except (OSError, ValueError, KeyError, TypeError):
-        weeks = {}
-    how_many = WEEKS_MEASURED_AFTER_THAT if _measured_in_full(weeks) else WEEKS_MEASURED_THE_FIRST_TIME
+    weeks, measured_in_full = _weeks_still_standing(path, now)
+    how_many = WEEKS_MEASURED_AFTER_THAT if measured_in_full else WEEKS_MEASURED_THE_FIRST_TIME
     already_read = path.with_name(TRANSCRIPTS_READ_NAME)
-    kept = read_what_was_read(already_read)
+    kept = read_what_was_read(already_read) if measured_in_full else {}
     for row in measure(how_many, projects=projects, fun_time=fun_time, run=run, now=now, kept=kept):
         weeks[row["week"]] = {**row, "measured_at": now.isoformat(timespec="seconds")}
     keep_what_was_read(already_read, kept)
     incidents = main_verifier_record.read_incidents(fun_time / "state")
-    write_whole(path, json.dumps({"weeks": weeks, "taken_back": not_shipped_again(incidents, fun_time, run)}, indent=1))
+    write_whole(path, json.dumps({"weeks": weeks, "taken_back": not_shipped_again(incidents, fun_time, run),
+                                  "measured_the_way": MEASURED_THE_WAY_IT_IS_TODAY}, indent=1))
 
 
 def main(argv: list[str] | None = None, update: Callable[..., None] = update_the_record) -> int:

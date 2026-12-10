@@ -326,8 +326,8 @@ def fun_time_folder(place, *incidents):
 def test_the_record_keeps_older_weeks_and_measures_only_the_latest_two_after_the_first_time(tmp_path):
     record = tmp_path / ship_time.RECORD_NAME
     record.write_text(json.dumps({"weeks": {"2026-W30": {"week": "2026-W30", "crashes": 9,
-                                                         "to_production_median_minutes": None}}, "taken_back": []}),
-                      encoding="utf-8")
+                                                         "to_production_median_minutes": None}}, "taken_back": [],
+                                  "measured_the_way": ship_time.MEASURED_THE_WAY_IT_IS_TODAY}), encoding="utf-8")
     old_bug = tmp_path / "projects" / "C--made-up-other-app"
     old_bug.mkdir(parents=True)
     (old_bug / "bug.jsonl").write_text(his_message("the main player crashed", T0 - timedelta(weeks=10)) + "\n",
@@ -476,3 +476,39 @@ def test_a_record_kept_before_the_wait_to_production_was_measured_is_measured_ag
                                 run=FakeFunTime(), now=LATER)
 
     assert "2026-W31" in [row["week"] for row in ship_time.read_the_record(record).weeks]
+
+
+def test_a_record_measured_before_the_way_sessions_are_read_last_changed_is_measured_again_in_full(tmp_path):
+    record = tmp_path / ship_time.RECORD_NAME
+    record.write_text(json.dumps({"weeks": {"2026-W31": {"week": "2026-W31", "bug_reports": 3,
+                                                         "to_production_median_minutes": None}},
+                                  "taken_back": []}), encoding="utf-8")
+    projects = tmp_path / "projects" / "C--made-up-haglio-app"
+    projects.mkdir(parents=True)
+    (projects / "bug.jsonl").write_text(his_message("the main player crashed", T0 - timedelta(weeks=10)) + "\n",
+                                        encoding="utf-8")
+
+    ship_time.update_the_record(record, projects=tmp_path / "projects", fun_time=fun_time_folder(tmp_path / "ft"),
+                                run=FakeFunTime(), now=LATER)
+
+    assert ship_time.read_the_record(record).weeks[0]["bug_reports"] == 1
+
+
+def test_what_was_counted_the_old_way_is_dropped_when_the_record_is_measured_again_in_full(tmp_path):
+    record = tmp_path / ship_time.RECORD_NAME
+    record.write_text(json.dumps({"weeks": {"2026-W31": {"week": "2026-W31", "bug_reports": 1}}, "taken_back": []}),
+                      encoding="utf-8")
+    projects = tmp_path / "projects" / "C--made-up-haglio-app"
+    projects.mkdir(parents=True)
+    transcript = projects / "brief.jsonl"
+    transcript.write_text(his_message("Fun Time's main verifier started this session. Tests crashed.",
+                                      T0 - timedelta(weeks=10)) + "\n", encoding="utf-8")
+    read_the_old_way = ship_time.Session(started=T0 - timedelta(weeks=10), reports_a_bug=True)
+    size = transcript.stat().st_size
+    ship_time.keep_what_was_read(tmp_path / ship_time.TRANSCRIPTS_READ_NAME,
+                                 {str(transcript): ship_time.TranscriptRead(size, size, read_the_old_way)})
+
+    ship_time.update_the_record(record, projects=tmp_path / "projects", fun_time=fun_time_folder(tmp_path / "ft"),
+                                run=FakeFunTime(), now=LATER)
+
+    assert "2026-W31" not in [row["week"] for row in ship_time.read_the_record(record).weeks]
