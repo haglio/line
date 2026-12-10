@@ -36,6 +36,7 @@ STARTED_BY_AN_AGENT_OR_A_PROGRAM = re.compile(
     r"|^Fun Time's main verifier started this session"
     r"|^Read [A-Z]:/\S+ .*\bdo what (it|they) says?\b"
     rf"|^{re.escape(WORK_ON_THIS_OPENING)}", re.IGNORECASE)
+HARNESS_MESSAGES = ("<command-", "<local-command-", "<task-notification", "<bash-")
 SYSTEM_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 
 
@@ -152,8 +153,8 @@ def _blocks(record: dict) -> list[dict] | None:
     return [block for block in content if isinstance(block, dict)] if isinstance(content, list) else None
 
 
-def his_text(record: dict) -> str | None:
-    if record.get("type") != "user" or record.get("isMeta") or record.get("isCompactSummary"):
+def _typed_in(record: dict) -> str | None:
+    if record.get("type") != "user" or record.get("isMeta"):
         return None
     content = (record.get("message") or {}).get("content")
     blocks = _blocks(record)
@@ -162,8 +163,17 @@ def his_text(record: dict) -> str | None:
             return None
         content = "\n".join(block.get("text", "") for block in blocks if block.get("type") == "text")
     words = SYSTEM_REMINDER.sub("", content) if isinstance(content, str) else ""
-    opening = words.lstrip()
-    if not opening or opening.startswith("<"):
+    return words if words.lstrip() else None
+
+
+def _opens_a_session(record: dict) -> bool:
+    words = _typed_in(record)
+    return words is not None and not words.lstrip().startswith(HARNESS_MESSAGES)
+
+
+def his_text(record: dict) -> str | None:
+    words = _typed_in(record)
+    if words is None or record.get("isCompactSummary") or words.lstrip().startswith("<"):
         return None
     return words
 
@@ -192,13 +202,13 @@ def read_session(lines: Iterable[str], session: Session | None = None) -> Sessio
             if block.get("type") == "tool_result" and block.get("tool_use_id") in pr_creations:
                 session.opened |= {(repo, int(number))
                                    for repo, number in PULL_REQUEST.findall(json.dumps(block.get("content")))}
-        text = his_text(record)
-        if text is None:
-            continue
-        if session.started is None:
+        opening = session.started is None and _opens_a_session(record)
+        if opening:
             session.started = _when(record)
-            if started_by_an_agent_or_a_program(text):
-                continue
+        text = his_text(record)
+        if text is None or (opening and started_by_an_agent_or_a_program(text)):
+            continue
+        if opening:
             session.reports_a_bug = bool(SOMETHING_BROKE.search(own_words(text)))
         if GO_AHEAD.search(own_words(text)):
             session.accepted.append(_when(record))
