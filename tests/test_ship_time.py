@@ -89,6 +89,17 @@ def test_a_session_started_on_a_brief_kept_in_a_file_is_not_his_bug_report():
     assert not opened_with(brief).reports_a_bug
 
 
+def test_a_session_continued_from_an_earlier_one_is_no_bug_report_whatever_he_writes_in_it_later():
+    summary = json.dumps({"type": "user", "isCompactSummary": True, "timestamp": T0.isoformat(),
+                          "message": {"content": "This session is being continued from a previous conversation."}})
+
+    assert not ship_time.read_session([summary, his_message("it crashed again", T0 + minutes(9))]).reports_a_bug
+
+
+def test_a_session_opened_with_a_brief_he_pasted_is_no_bug_report_whatever_he_writes_in_it_later():
+    assert not opened_with('\n\n<pasted_content id="1">\nFinish the playback work.\n</pasted_content>').reports_a_bug
+
+
 def test_a_go_ahead_counts_only_from_his_own_words_never_from_the_brief_that_opened_the_session():
     brief = "Background (from the session that started this one):\nHe said ship it once the tests pass."
     lines = [his_message(brief, T0), his_message("ship it", T0 + minutes(40))]
