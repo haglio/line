@@ -48,8 +48,8 @@ class Session:
     pull_requests_being_opened: set[str] = field(default_factory=set)
 
 
-def _reports_a_bug(first_words: str) -> bool:
-    return not STARTED_BY_AN_AGENT_OR_A_PROGRAM.search(first_words.lstrip()) and bool(SOMETHING_BROKE.search(own_words(first_words)))
+def started_by_an_agent_or_a_program(first_words: str) -> bool:
+    return bool(STARTED_BY_AN_AGENT_OR_A_PROGRAM.search(first_words.lstrip()))
 
 
 def _when(record: dict) -> datetime:
@@ -196,7 +196,10 @@ def read_session(lines: Iterable[str], session: Session | None = None) -> Sessio
         if text is None:
             continue
         if session.started is None:
-            session.started, session.reports_a_bug = _when(record), _reports_a_bug(text)
+            session.started = _when(record)
+            if started_by_an_agent_or_a_program(text):
+                continue
+            session.reports_a_bug = bool(SOMETHING_BROKE.search(own_words(text)))
         if GO_AHEAD.search(own_words(text)):
             session.accepted.append(_when(record))
     return session

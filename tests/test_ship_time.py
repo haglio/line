@@ -89,6 +89,13 @@ def test_a_session_started_on_a_brief_kept_in_a_file_is_not_his_bug_report():
     assert not opened_with(brief).reports_a_bug
 
 
+def test_a_go_ahead_counts_only_from_his_own_words_never_from_the_brief_that_opened_the_session():
+    brief = "Background (from the session that started this one):\nHe said ship it once the tests pass."
+    lines = [his_message(brief, T0), his_message("ship it", T0 + minutes(40))]
+
+    assert ship_time.read_session(lines).accepted == [T0 + minutes(40)]
+
+
 def crash_record(when, source, application):
     return (f"Event[0]\n  Log Name: Application\n  Source: {source}\n  Date: {when}\n  Event ID: 1000\n"
             f"Description:\nFaulting application name: {application}, version: 3.14.3150.1013\n"
