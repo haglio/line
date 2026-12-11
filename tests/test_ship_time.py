@@ -45,11 +45,11 @@ def titled(title):
 
 
 def a_bug_report(at):
-    return "\n".join([his_message("the main player stops on next", at), titled("(bug) the main player stops on next")])
+    return "\n".join([his_message("the main player crashed", at), titled("(bug) the main player crashed")])
 
 
-def opened_with(text, title="(bug) the main player stops on next"):
-    lines = [his_message(text, T0), titled(title), his_message("it crashed again", T0 + minutes(9))]
+def opened_with(text, title="(bug) the main player stops on next", at=ship_time.TITLES_SAY_THE_KIND_SINCE):
+    lines = [his_message(text, at), titled(title), his_message("it crashed again", at + minutes(9))]
     return ship_time.read_session(lines)
 
 
@@ -64,8 +64,16 @@ def test_a_session_whose_title_says_no_bug_is_no_report_whatever_its_first_messa
     assert not opened_with("add a button that loops the row", "(shipped) a button that loops the row").reports_a_bug
 
 
+def test_before_titles_said_the_kind_a_session_is_a_report_when_its_first_message_says_something_broke():
+    before = ship_time.TITLES_SAY_THE_KIND_SINCE - minutes(1)
+
+    assert opened_with("the main player crashed when I hit next", "the main player", at=before).reports_a_bug
+    assert not opened_with("add a button that loops the row", "a button that loops the row", at=before).reports_a_bug
+
+
 def test_the_title_that_counts_is_the_last_one_the_session_was_given():
-    lines = [his_message("the row stops", T0), titled("(bug) the row stops"), titled("a button that loops the row")]
+    lines = [his_message("the row stops", ship_time.TITLES_SAY_THE_KIND_SINCE), titled("(bug) the row stops"),
+             titled("a button that loops the row")]
 
     assert not ship_time.read_session(lines).reports_a_bug
 
