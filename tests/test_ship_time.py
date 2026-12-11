@@ -40,19 +40,34 @@ def test_a_go_ahead_counts_when_the_harness_put_reminders_in_front_of_his_words(
     assert ship_time.read_session([his_message(REMINDERS + "ship it", T0)]).accepted == [T0]
 
 
-def opened_with(text):
-    return ship_time.read_session([his_message(text, T0), his_message("it crashed again", T0 + minutes(9))])
+def titled(title):
+    return json.dumps({"type": "custom-title", "customTitle": title, "sessionId": "made-up"})
 
 
-def test_a_session_he_opens_to_say_something_broke_is_a_bug_report():
-    assert opened_with("the main player crashed when I hit next").reports_a_bug
-    assert opened_with("Origenerator's slideshow doesn't work after a lock").reports_a_bug
-    assert not opened_with("add a button that loops the row").reports_a_bug
+def a_bug_report(at):
+    return "\n".join([his_message("the main player stops on next", at), titled("(bug) the main player stops on next")])
 
 
-def test_a_program_that_stops_responding_is_a_bug_report_in_any_tense():
-    assert opened_with("the main player hangs on next").reports_a_bug
-    assert opened_with("the main player h" + "ung on next").reports_a_bug
+def opened_with(text, title="(bug) the main player stops on next"):
+    lines = [his_message(text, T0), titled(title), his_message("it crashed again", T0 + minutes(9))]
+    return ship_time.read_session(lines)
+
+
+def test_a_session_he_opens_whose_title_says_bug_or_error_is_his_report():
+    assert opened_with("the main player stops when I hit next").reports_a_bug
+    assert opened_with("the slideshow shows a window", "(shipped, error) the slideshow says no items").reports_a_bug
+
+
+def test_a_session_whose_title_says_no_bug_is_no_report_whatever_its_first_message_says():
+    assert not opened_with("find the session that said the slideshow can't loop", "find the slideshow session")\
+        .reports_a_bug
+    assert not opened_with("add a button that loops the row", "(shipped) a button that loops the row").reports_a_bug
+
+
+def test_the_title_that_counts_is_the_last_one_the_session_was_given():
+    lines = [his_message("the row stops", T0), titled("(bug) the row stops"), titled("a button that loops the row")]
+
+    assert not ship_time.read_session(lines).reports_a_bug
 
 
 def test_a_session_another_agent_opened_with_a_brief_is_not_his_bug_report():
@@ -80,6 +95,13 @@ def test_a_session_line_s_work_on_this_button_opened_is_not_his_bug_report():
     brief = ship_time_work.session_brief("bug_reports", "2026-W44", 9, 3)
 
     assert not opened_with(brief).reports_a_bug
+
+
+def test_a_session_he_opened_with_work_on_this_on_an_error_window_is_his_report():
+    brief = ('He pressed Work on this on an error window of Example App, titled "Example". It said:\n'
+             "The settings for the example list could not be read.")
+
+    assert opened_with(brief, "a title not yet set").reports_a_bug
 
 
 def test_a_session_started_on_a_brief_kept_in_a_file_is_not_his_bug_report():
@@ -235,7 +257,7 @@ def test_measure_counts_a_week_from_the_transcripts_github_and_the_crash_log(tmp
     (project / "shipped.jsonl").write_text("\n".join([
         a_command("c1", "gh pr create --draft", T0 - minutes(5)),
         its_output("c1", "https://github.com/haglio/fun_time/pull/7", T0 - minutes(5)),
-        his_message("the main player crashed", T0 - minutes(1)),
+        a_bug_report(T0 - minutes(1)),
         his_message("ship it", T0)]) + "\n", encoding="utf-8")
     machine = FakeMachine({("fun_time", 7): (T0 + minutes(30)).isoformat()},
                           crash_record("2026-10-05T19:42:03.1670000Z", "Application Error", "pythonw.exe"),
@@ -330,11 +352,11 @@ def test_the_record_keeps_older_weeks_and_measures_only_the_latest_two_after_the
                                   "measured_the_way": ship_time.MEASURED_THE_WAY_IT_IS_TODAY}), encoding="utf-8")
     old_bug = tmp_path / "projects" / "C--made-up-other-app"
     old_bug.mkdir(parents=True)
-    (old_bug / "bug.jsonl").write_text(his_message("the main player crashed", T0 - timedelta(weeks=10)) + "\n",
+    (old_bug / "bug.jsonl").write_text(a_bug_report(T0 - timedelta(weeks=10)) + "\n",
                                        encoding="utf-8")
     projects = tmp_path / "projects" / "C--made-up-haglio-app"
     projects.mkdir(parents=True)
-    (projects / "bug.jsonl").write_text(his_message("the main player crashed", T0) + "\n", encoding="utf-8")
+    (projects / "bug.jsonl").write_text(a_bug_report(T0) + "\n", encoding="utf-8")
 
     ship_time.update_the_record(record, projects=tmp_path / "projects", fun_time=fun_time_folder(tmp_path / "ft"),
                                 run=FakeFunTime(), now=LATER)
@@ -391,7 +413,7 @@ def _a_transcript_that_ships(tmp_path):
     transcript.write_text("\n".join([
         a_command("c1", "gh pr create --draft", T0 - minutes(5)),
         its_output("c1", "https://github.com/haglio/fun_time/pull/7", T0 - minutes(5)),
-        his_message("the main player crashed", T0 - minutes(1))]) + "\n", encoding="utf-8")
+        a_bug_report(T0 - minutes(1))]) + "\n", encoding="utf-8")
     return transcript
 
 
@@ -469,7 +491,7 @@ def test_a_record_kept_before_the_wait_to_production_was_measured_is_measured_ag
                       encoding="utf-8")
     projects = tmp_path / "projects" / "C--made-up-haglio-app"
     projects.mkdir(parents=True)
-    (projects / "bug.jsonl").write_text(his_message("the main player crashed", T0 - timedelta(weeks=10)) + "\n",
+    (projects / "bug.jsonl").write_text(a_bug_report(T0 - timedelta(weeks=10)) + "\n",
                                         encoding="utf-8")
 
     ship_time.update_the_record(record, projects=tmp_path / "projects", fun_time=fun_time_folder(tmp_path / "ft"),
@@ -485,7 +507,7 @@ def test_a_record_measured_before_the_way_sessions_are_read_last_changed_is_meas
                                   "taken_back": []}), encoding="utf-8")
     projects = tmp_path / "projects" / "C--made-up-haglio-app"
     projects.mkdir(parents=True)
-    (projects / "bug.jsonl").write_text(his_message("the main player crashed", T0 - timedelta(weeks=10)) + "\n",
+    (projects / "bug.jsonl").write_text(a_bug_report(T0 - timedelta(weeks=10)) + "\n",
                                         encoding="utf-8")
 
     ship_time.update_the_record(record, projects=tmp_path / "projects", fun_time=fun_time_folder(tmp_path / "ft"),
@@ -503,7 +525,7 @@ def test_what_was_counted_the_old_way_is_dropped_when_the_record_is_measured_aga
     transcript = projects / "brief.jsonl"
     transcript.write_text(his_message("Fun Time's main verifier started this session. Tests crashed.",
                                       T0 - timedelta(weeks=10)) + "\n", encoding="utf-8")
-    read_the_old_way = ship_time.Session(started=T0 - timedelta(weeks=10), reports_a_bug=True)
+    read_the_old_way = ship_time.Session(started=T0 - timedelta(weeks=10), his_own=True, title="(bug) it crashed")
     size = transcript.stat().st_size
     ship_time.keep_what_was_read(tmp_path / ship_time.TRANSCRIPTS_READ_NAME,
                                  {str(transcript): ship_time.TranscriptRead(size, size, read_the_old_way)})

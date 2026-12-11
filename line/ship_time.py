@@ -26,9 +26,8 @@ GO_AHEAD = re.compile(
     r"\b(ship|land|merge)\s+(it|this|them|that|both|all)\b|^\W*(ok(ay)?\W+|yes\W+|good\W+)*ship\W*$",
     re.IGNORECASE | re.MULTILINE)
 PULL_REQUEST = re.compile(r"https://github\.com/haglio/([\w.-]+)/pull/(\d+)")
-SOMETHING_BROKE = re.compile(
-    r"\b(crash\w*|broke\w*|bug\w*|froze|freez\w*|stuck|h[au]ngs?|errors?|fail\w*|doesn'?t work|does not work"
-    r"|not working|isn'?t working|stopped working|won'?t (start|open|play|load))\b", re.IGNORECASE)
+A_BUG_OR_AN_ERROR = re.compile(r"^\([^)]*\b(bug|error)\b[^)]*\)")
+OPENED_FROM_AN_ERROR_WINDOW = "He pressed Work on this on an error window"
 WORK_ON_THIS_OPENING = "He opened this session from the Work on this button"
 STARTED_BY_AN_AGENT_OR_A_PROGRAM = re.compile(
     r"\b(agent spawned|spawned this task|this brief|claude agent)\b"
@@ -45,8 +44,14 @@ class Session:
     accepted: list[datetime] = field(default_factory=list)
     opened: set[tuple[str, int]] = field(default_factory=set)
     started: datetime | None = None
-    reports_a_bug: bool = False
+    his_own: bool = False
+    title: str = ""
+    opened_from_an_error_window: bool = False
     pull_requests_being_opened: set[str] = field(default_factory=set)
+
+    @property
+    def reports_a_bug(self) -> bool:
+        return self.his_own and (self.opened_from_an_error_window or bool(A_BUG_OR_AN_ERROR.match(self.title)))
 
 
 def started_by_an_agent_or_a_program(first_words: str) -> bool:
@@ -178,13 +183,16 @@ def his_text(record: dict) -> str | None:
     return words
 
 
+TITLE_RECORD = "custom-title"
+
+
 def _records(lines: Iterable[str]) -> Iterable[dict]:
     for line in lines:
         try:
             record = json.loads(line)
         except ValueError:
             continue
-        if isinstance(record, dict) and record.get("timestamp"):
+        if isinstance(record, dict) and (record.get("timestamp") or record.get("type") == TITLE_RECORD):
             yield record
 
 
@@ -192,6 +200,9 @@ def read_session(lines: Iterable[str], session: Session | None = None) -> Sessio
     session = Session() if session is None else session
     pr_creations = session.pull_requests_being_opened
     for record in _records(lines):
+        if record.get("type") == TITLE_RECORD:
+            session.title = str(record.get("customTitle") or "")
+            continue
         blocks = _blocks(record) or []
         if record.get("type") == "assistant":
             pr_creations |= {block.get("id") for block in blocks
@@ -209,7 +220,8 @@ def read_session(lines: Iterable[str], session: Session | None = None) -> Sessio
         if text is None or (opening and started_by_an_agent_or_a_program(text)):
             continue
         if opening:
-            session.reports_a_bug = bool(SOMETHING_BROKE.search(own_words(text)))
+            session.his_own = True
+            session.opened_from_an_error_window = text.lstrip().startswith(OPENED_FROM_AN_ERROR_WINDOW)
         if GO_AHEAD.search(own_words(text)):
             session.accepted.append(_when(record))
     return session
@@ -259,7 +271,8 @@ def _as_kept(read: TranscriptRead) -> dict:
     return {"size": read.size, "whole_lines_end": read.whole_lines_end,
             "accepted": [when.isoformat() for when in session.accepted], "opened": sorted(session.opened),
             "started": session.started.isoformat() if session.started else None,
-            "reports_a_bug": session.reports_a_bug,
+            "his_own": session.his_own, "title": session.title,
+            "opened_from_an_error_window": session.opened_from_an_error_window,
             "pull_requests_being_opened": sorted(session.pull_requests_being_opened)}
 
 
@@ -268,7 +281,8 @@ def _as_read(kept: dict) -> TranscriptRead:
         accepted=[datetime.fromisoformat(when) for when in kept["accepted"]],
         opened={(repo, number) for repo, number in kept["opened"]},
         started=datetime.fromisoformat(kept["started"]) if kept["started"] else None,
-        reports_a_bug=kept["reports_a_bug"],
+        his_own=kept["his_own"], title=kept["title"],
+        opened_from_an_error_window=kept["opened_from_an_error_window"],
         pull_requests_being_opened=set(kept["pull_requests_being_opened"])))
 
 
@@ -349,19 +363,21 @@ def not_shipped_again(incidents: list[dict], fun_time: Path, run=subprocess.run)
 RECORD_NAME = "ship_time.json"
 WEEKS_MEASURED_THE_FIRST_TIME = 26
 WEEKS_MEASURED_AFTER_THAT = 2
-MEASURED_THE_WAY_IT_IS_TODAY = 2
+MEASURED_THE_WAY_IT_IS_TODAY = 3
 
 
 @dataclass(frozen=True)
 class ShipTimeRecord:
     weeks: list[dict]
     taken_back: list[dict]
+    measured_the_way_it_is_today: bool = True
 
 
 def read_the_record(path: Path) -> ShipTimeRecord | None:
     try:
         kept = json.loads(path.read_text(encoding="utf-8"))
-        return ShipTimeRecord(sorted(kept["weeks"].values(), key=lambda row: row["week"]), kept["taken_back"])
+        return ShipTimeRecord(sorted(kept["weeks"].values(), key=lambda row: row["week"]), kept["taken_back"],
+                              kept.get("measured_the_way") == MEASURED_THE_WAY_IT_IS_TODAY)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 

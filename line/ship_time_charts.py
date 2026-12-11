@@ -16,19 +16,20 @@ from line.page_words import (
     monday_of,
     tip,
 )
+from line.sections import collapsible
 
 SHIP_TIME_HEADING = "Ship time, minutes"
 GOT_THROUGH_HEADING = "What got through"
 EVERY_WEEK_HEADING = "Every week"
 MEDIAN_WORD = "Median time from acceptance to merged"
 SLOWEST_WORD = "Slowest tenth from acceptance to merged"
-BUGS_WORD = "Bugs you reported"
+BUGS_WORD = "Bugs and errors you reported"
 CRASHES_WORD = "App crashes"
 TO_PRODUCTION_MEDIAN_WORD = "Median time from merged to production"
 TO_PRODUCTION_SLOWEST_WORD = "Slowest tenth from merged to production"
 TAKEN_WORD = "Taken by production"
 TABLE_COLUMNS = ("Week of", "Shipped", MEDIAN_WORD, SLOWEST_WORD, TO_PRODUCTION_MEDIAN_WORD, TO_PRODUCTION_SLOWEST_WORD,
-                 "Bugs", "Crashes")
+                 "Bugs and errors", "Crashes")
 
 CHART_W = 1140
 CHART_H = 260
@@ -181,17 +182,17 @@ def weeks_section(rows: list[dict]) -> str:
         return ""
     ship_keys = "".join(_key(css, word) for _row_key, css, word in LINES)
     through_keys = _key("bugs", BUGS_WORD) + _key("crashes", CRASHES_WORD)
-    return (f"<section class=weeks><div class=week-head><h2>{SHIP_TIME_HEADING}</h2><div class=legend>{ship_keys}</div>"
-            f"</div>{ship_time_chart(rows)}"
-            f"<div class=week-head><h2>{GOT_THROUGH_HEADING}</h2><div class=legend>{through_keys}</div></div>"
-            f"{got_through_chart(rows)}<h2>{EVERY_WEEK_HEADING}</h2>{every_week_table(rows)}</section>")
+    return ("<section class=weeks>"
+            + collapsible("ship-time-chart", SHIP_TIME_HEADING, ship_time_chart(rows),
+                          beside_the_heading=f"<div class=legend>{ship_keys}</div>")
+            + collapsible("got-through", GOT_THROUGH_HEADING, got_through_chart(rows),
+                          beside_the_heading=f"<div class=legend>{through_keys}</div>")
+            + collapsible("every-week", EVERY_WEEK_HEADING, every_week_table(rows)) + "</section>")
 
 
 WEEKS_STYLE = f"""
 .weeks {{ margin-top:{GAP_DIALOG}px; --median:{as_hex(BLUE)}; --slowest:{as_hex(YELLOW)}; --bugs:{as_hex(YELLOW)};
   --crashes:{as_hex(RED)}; --to-production-median:{as_hex(GREEN)}; --to-production-slowest:{as_hex(MAGENTA)} }}
-.weeks h2 {{ font-size:inherit; margin:{GAP_DIALOG}px 0 {GAP_MEDIUM}px }}
-.week-head {{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:{GAP_DIALOG}px }}
 .week-chart {{ display:block; width:100%; height:auto; min-width:760px }}
 .week-chart text {{ fill:var(--muted); font-size:{in_pixels(SIZE_SMALL)}px }}
 .week-chart .tick {{ text-anchor:middle }} .week-chart .axis-value {{ text-anchor:end }}
