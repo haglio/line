@@ -51,6 +51,7 @@ from shared_ui.spacing import (
 from shared_ui.type_scale import FONT_UI, SIZE_BODY, SIZE_SMALL, in_pixels
 
 from line.page_words import LABEL_BREAK, escaped, tip
+from line.sections import SECTION_SCRIPT, SECTION_STYLE, TIMELINE_HEADING, collapsible
 from line.session_lifetimes import SEEN_SESSIONS, Lifetime, app_sessions, archive_moments, lifetimes
 from line.ship_time_row import (
     NOTHING_AROUND_THE_CHART,
@@ -617,10 +618,11 @@ def render(line: list[Run], runs: list[Run], now: datetime, sessions: Sessions |
     refresh = f" data-refresh={around.refresh_s}" if around.refresh_s else ""
     return (f"<!doctype html><html lang=en><head><meta charset=utf-8>"
             f"<meta name=viewport content='width=device-width, initial-scale=1'>"
-            f"<title>{APP_NAME}</title><style>{STYLE}{SHIP_TIME_STYLE}</style></head><body{refresh}><main>"
-            f"{around.above_the_chart(now)}<div class=runs>{_charts_with_their_legend_and_periods(runs, line, now, sessions or Sessions())}</div>"
+            f"<title>{APP_NAME}</title><style>{STYLE}{SECTION_STYLE}{SHIP_TIME_STYLE}</style></head><body{refresh}><main>"
+            f"{around.above_the_chart(now)}"
+            f"{collapsible('timeline', TIMELINE_HEADING, _charts_with_their_legend_and_periods(runs, line, now, sessions or Sessions()))}"
             f"{around.below_the_chart()}</main>"
-            f"<div id=tip></div><script>{SCRIPT}</script></body></html>")
+            f"<div id=tip></div><script>{SCRIPT}{SECTION_SCRIPT}</script></body></html>")
 
 
 PROJECTS = Path.home() / ".claude" / "projects"

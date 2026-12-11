@@ -682,7 +682,7 @@ def test_only_the_window_title_says_line_and_the_chart_sits_on_the_page_with_no_
     head, body = line_page.render([], [], now=T0).split("</head>")
 
     assert "<title>Line</title>" in head
-    assert not re.search(r"\bLine\b|<h\d", body)
+    assert not re.search(r"\bLine\b|<h1", body)
     assert not re.search(r"&#9432;|ⓘ|title=", body)
     painted = re.findall(r"([^{}]+)\{[^}]*background:" + palette.as_hex(tooltip_look.GROUND), line_page.STYLE)
     assert [selector.strip() for selector in painted] == ["#tip"]

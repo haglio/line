@@ -63,7 +63,7 @@ def test_the_first_finished_week_has_nothing_to_compare_with():
 
 
 def test_no_finished_week_yet_says_so():
-    assert "no finished week yet" in row(THIS_WEEK)
+    assert "No finished week yet" in row(THIS_WEEK)
 
 
 def test_before_the_first_measure_the_row_says_it_is_measuring():
@@ -85,12 +85,14 @@ def test_with_nothing_taken_back_the_list_does_not_appear():
 def test_only_a_number_that_got_worse_has_a_button_and_it_names_the_number_and_the_week():
     shown = row(WEEK_BEFORE, LAST_WEEK)
 
-    assert shown.count(WORK_ON_THIS) == 1
+    assert shown.count(f">{WORK_ON_THIS}</a>") == 1
     assert "href='https://line-work.invalid/median_minutes/2026-W44'" in shown
 
 
 def test_pointing_at_a_number_says_how_it_is_counted():
-    assert "Bugs you reported|Sessions you opened yourself" in row(WEEK_BEFORE, LAST_WEEK).replace("&#x27;", "'")
+    shown = row(WEEK_BEFORE, LAST_WEEK).replace("&#x27;", "'")
+    assert "Bugs and errors you reported|Sessions you opened yourself" in shown
+    assert "Work on this on an error window" in shown
 
 
 def test_the_charts_sit_below_the_chart_of_runs_once_weeks_are_known():
@@ -126,7 +128,7 @@ def test_each_median_shares_a_box_with_its_slowest_tenth_and_the_two_time_boxes_
     names = [re.findall(r"<div class=(?:box|number)-name>(.*?)</div>", box) for box in boxes]
     assert names == [["Time from acceptance to merged", "Median time", "Slowest tenth"],
                      ["Time from merged to production", "Median time", "Slowest tenth"],
-                     ["Bugs you reported", ""], ["App crashes", ""]]
+                     ["Bugs and errors you reported", ""], ["App crashes", ""]]
 
 
 def test_a_box_s_name_runs_across_the_whole_box_not_only_its_first_number():

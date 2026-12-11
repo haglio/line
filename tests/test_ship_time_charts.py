@@ -63,7 +63,7 @@ def test_what_got_through_draws_a_bar_only_for_a_count_above_zero():
 
     assert chart.count("<rect class=bugs") == 1
     assert chart.count("<rect class=crashes") == 2
-    assert "Bugs you reported: 13|App crashes: 1" in chart
+    assert "Bugs and errors you reported: 13|App crashes: 1" in chart
 
 
 def test_the_table_lists_every_week_newest_first():

@@ -17,6 +17,7 @@ from shared_ui.spacing import (
 from shared_ui.type_scale import SIZE_BODY, SIZE_HEADING, SIZE_SMALL, in_pixels
 
 from line.page_words import NO_VALUE, day_words, escaped, minutes_words, monday_of, tip
+from line.sections import LOADING_BAR, NUMBERS_HEADING, collapsible
 from line.ship_time import RECORD_NAME, ShipTimeRecord, read_the_record
 from line.ship_time_charts import (
     BUGS_WORD,
@@ -30,6 +31,7 @@ from line.ship_time_charts import (
 )
 
 ASKED_AT = "https://line-work.invalid/"
+NUMBERS_SECTION = "numbers"
 MEDIAN = "median_minutes"
 SLOWEST_TENTH = "slowest_tenth_minutes"
 BUGS = "bug_reports"
@@ -46,14 +48,14 @@ BOXES = (("Time from acceptance to merged", (MEDIAN, SLOWEST_TENTH)),
          (NUMBER_NAMES[BUGS], (BUGS,)), (NUMBER_NAMES[CRASHES], (CRASHES,)))
 ROWS_IN_A_BOX = 6
 TIMES = (MEDIAN, SLOWEST_TENTH, TO_PRODUCTION_MEDIAN, TO_PRODUCTION_SLOWEST_TENTH)
-MEASURING_WORDS = "Ship Time: measuring the weeks, which takes a minute or two the first time."
+MEASURING_WORDS = "Measuring the weeks, which takes a minute or two."
 TAKEN_BACK_HEADING = "Taken back by the main verifier and not shipped again"
 COUNTED_HOW = {
     MEDIAN: "From the message where you said ship it to the merge of the last pull request that go-ahead covered. "
             "The median is the typical delivery.",
     SLOWEST_TENTH: "How long one delivery in ten took, counted the same way.",
-    BUGS: "Sessions you opened yourself to say something was broken, crashed, stuck or not working. Sessions another "
-          "agent opened don't count.",
+    BUGS: "Sessions you opened yourself that are named as a bug or an error, and sessions you opened with Work on this "
+          "on an error window. Sessions another agent opened don't count.",
     CRASHES: "Crash reports Windows recorded for the family's apps on this machine.",
     TO_PRODUCTION_MEDIAN: "From a Fun Time change shipping to production Fun Time taking it, which it does once the "
                           "main verifier passes it. The median is the typical change.",
@@ -132,18 +134,18 @@ def _taken_back(rows: list[dict]) -> str:
 
 
 def ship_time_row(record: ShipTimeRecord | None, now: datetime) -> str:
-    if record is None:
-        return f"<section class=ship-time><div class=ship-time-heading>{MEASURING_WORDS}</div></section>"
+    if record is None or not record.measured_the_way_it_is_today:
+        return collapsible(NUMBERS_SECTION, NUMBERS_HEADING, f"<div class=measuring>{MEASURING_WORDS}</div>{LOADING_BAR}")
     last, before = last_finished_weeks(record.weeks, now)
     if last is None:
-        return ("<section class=ship-time><div class=ship-time-heading>Ship Time: no finished week yet</div></section>"
-                f"{_taken_back(record.taken_back)}")
+        return collapsible(NUMBERS_SECTION, NUMBERS_HEADING,
+                           f"<div class=measuring>No finished week yet</div>{_taken_back(record.taken_back)}")
     numbers = "".join(f"<div class=number-box style='grid-template-columns:repeat({len(keys)}, minmax(0, 1fr))'>"
                       f"<div class=box-name>{name}</div>"
                       + "".join(_number(number, last["week"]) for number in numbers_of(last, before, keys)) + "</div>"
                       for name, keys in BOXES)
-    return (f"<section class=ship-time><div class=ship-time-heading>Ship Time, week of {day_words(monday_of(last['week']))}"
-            f"</div><div class=numbers>{numbers}</div></section>{_taken_back(record.taken_back)}")
+    return collapsible(NUMBERS_SECTION, f"{NUMBERS_HEADING}, week of {day_words(monday_of(last['week']))}",
+                       f"<div class=numbers>{numbers}</div>{_taken_back(record.taken_back)}")
 
 
 def _weeks_of(record: ShipTimeRecord | None) -> str:
@@ -170,8 +172,7 @@ def read_around_the_chart(state: Path, refresh_s: int | None) -> AroundTheChart:
 
 
 SHIP_TIME_STYLE = f"""
-.ship-time {{ margin:0 0 {GAP_DIALOG}px }}
-.ship-time-heading, .taken-back-heading {{ color:var(--ink2); font-size:{in_pixels(SIZE_SMALL)}px;
+.measuring, .taken-back-heading {{ color:var(--ink2); font-size:{in_pixels(SIZE_SMALL)}px;
   margin:0 0 {GAP_SMALL}px }}
 .numbers {{ display:grid; grid-template-columns:{" ".join(f"minmax(0, {len(keys)}fr)" for _name, keys in BOXES)};
   grid-template-rows:repeat({ROWS_IN_A_BOX}, auto); gap:0 {GAP_MEDIUM}px }}
@@ -189,6 +190,6 @@ SHIP_TIME_STYLE = f"""
   font-size:{in_pixels(SIZE_SMALL)}px; border:1px solid var(--border); border-radius:{BUTTON_RADIUS}px;
   padding:{BUTTON_PAD_V}px {BUTTON_PAD_H_TIGHT}px; cursor:pointer }}
 .work-on-this:hover {{ background:var(--pressed) }}
-.taken-back {{ margin:0 0 {GAP_DIALOG}px; font-size:{in_pixels(SIZE_BODY)}px }}
+.taken-back {{ margin:{GAP_DIALOG}px 0 0; font-size:{in_pixels(SIZE_BODY)}px }}
 .taken-back ul {{ margin:0; padding-left:{GAP_DIALOG}px }}
 """ + WEEKS_STYLE

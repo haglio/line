@@ -72,9 +72,22 @@
       "status": "ruled",
       "ruled": "2026-11-02, his words on this list",
       "retired": [
-        "lane",
-        "timeline"
+        "lane"
       ]
+    },
+    {
+      "screen": [
+        "Timeline"
+      ],
+      "his_word": "timeline (2026-12-11)",
+      "code_word": "timeline",
+      "id": "timeline",
+      "thing": "the part of the window with the chart of test runs, its legend and its period buttons, under its heading",
+      "code_today": [
+        "timeline"
+      ],
+      "status": "ruled",
+      "ruled": "2026-12-11, his words asking for a heading on the timeline section"
     },
     {
       "screen": [
@@ -159,7 +172,7 @@
     },
     {
       "screen": [
-        "Ship Time"
+        "Ship time"
       ],
       "his_word": "Ship Time",
       "code_word": "ship time",
@@ -176,7 +189,7 @@
         "Time from merged to production",
         "Median time",
         "Slowest tenth",
-        "Bugs you reported",
+        "Bugs and errors you reported",
         "App crashes"
       ],
       "his_word": null,
@@ -234,7 +247,7 @@
       "his_word": null,
       "code_word": "got through chart",
       "id": "got_through_chart",
-      "thing": "the chart under it with bars for Bugs you reported and App crashes, week by week",
+      "thing": "the chart under it with bars for Bugs and errors you reported and App crashes, week by week",
       "code_today": [
         "got_through_chart"
       ],
