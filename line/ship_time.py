@@ -26,6 +26,10 @@ GO_AHEAD = re.compile(
     r"\b(ship|land|merge)\s+(it|this|them|that|both|all)\b|^\W*(ok(ay)?\W+|yes\W+|good\W+)*ship\W*$",
     re.IGNORECASE | re.MULTILINE)
 PULL_REQUEST = re.compile(r"https://github\.com/haglio/([\w.-]+)/pull/(\d+)")
+TITLES_SAY_THE_KIND_SINCE = datetime(2026, 11, 16, tzinfo=UTC)
+SOMETHING_BROKE = re.compile(
+    r"\b(crash\w*|broke\w*|bug\w*|froze|freez\w*|stuck|h[au]ngs?|errors?|fail\w*|doesn'?t work|does not work"
+    r"|not working|isn'?t working|stopped working|won'?t (start|open|play|load))\b", re.IGNORECASE)
 A_BUG_OR_AN_ERROR = re.compile(r"^\([^)]*\b(bug|error)\b[^)]*\)")
 OPENED_FROM_AN_ERROR_WINDOW = "He pressed Work on this on an error window"
 WORK_ON_THIS_OPENING = "He opened this session from the Work on this button"
@@ -47,11 +51,16 @@ class Session:
     his_own: bool = False
     title: str = ""
     opened_from_an_error_window: bool = False
+    says_something_broke: bool = False
     pull_requests_being_opened: set[str] = field(default_factory=set)
 
     @property
     def reports_a_bug(self) -> bool:
-        return self.his_own and (self.opened_from_an_error_window or bool(A_BUG_OR_AN_ERROR.match(self.title)))
+        if not self.his_own or self.started is None:
+            return False
+        if self.started < TITLES_SAY_THE_KIND_SINCE:
+            return self.says_something_broke
+        return self.opened_from_an_error_window or bool(A_BUG_OR_AN_ERROR.match(self.title))
 
 
 def started_by_an_agent_or_a_program(first_words: str) -> bool:
@@ -222,6 +231,7 @@ def read_session(lines: Iterable[str], session: Session | None = None) -> Sessio
         if opening:
             session.his_own = True
             session.opened_from_an_error_window = text.lstrip().startswith(OPENED_FROM_AN_ERROR_WINDOW)
+            session.says_something_broke = bool(SOMETHING_BROKE.search(own_words(text)))
         if GO_AHEAD.search(own_words(text)):
             session.accepted.append(_when(record))
     return session
@@ -273,6 +283,7 @@ def _as_kept(read: TranscriptRead) -> dict:
             "started": session.started.isoformat() if session.started else None,
             "his_own": session.his_own, "title": session.title,
             "opened_from_an_error_window": session.opened_from_an_error_window,
+            "says_something_broke": session.says_something_broke,
             "pull_requests_being_opened": sorted(session.pull_requests_being_opened)}
 
 
@@ -283,6 +294,7 @@ def _as_read(kept: dict) -> TranscriptRead:
         started=datetime.fromisoformat(kept["started"]) if kept["started"] else None,
         his_own=kept["his_own"], title=kept["title"],
         opened_from_an_error_window=kept["opened_from_an_error_window"],
+        says_something_broke=kept["says_something_broke"],
         pull_requests_being_opened=set(kept["pull_requests_being_opened"])))
 
 
