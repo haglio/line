@@ -70,3 +70,11 @@ def test_the_wait_to_production_s_brief_sends_the_session_to_the_main_verifier()
     assert ship_time_work.asked_for("https://line-work.invalid/to_production_slowest_tenth_minutes/2026-W44")
     assert ship_time_work.WHERE_PRODUCTION_WAITED in ship_time_work.session_brief(
         "to_production_median_minutes", "2026-W44", 420, 60)
+
+
+def test_every_brief_asks_for_the_changes_that_bring_the_number_down_not_only_the_number():
+    for number in NUMBER_NAMES:
+        brief = ship_time_work.session_brief(number, "2026-W44", 9, 3)
+
+        assert ship_time_work.BRING_IT_DOWN in brief
+        assert ship_time_work.WHAT_THE_REPORT_SAYS in brief
