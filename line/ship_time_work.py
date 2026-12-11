@@ -25,6 +25,15 @@ WHAT_TO_FIND = {"median_minutes": WHERE_THE_TIME_GOES, "slowest_tenth_minutes": 
                 "to_production_slowest_tenth_minutes": WHERE_PRODUCTION_WAITED}
 
 
+BRING_IT_DOWN = (
+    "The point is to bring this number down, so the work is the changes that would have: make the ones in your power, "
+    "and propose the rest to him, each saying what it would have saved or caught that week, against what it costs "
+    "for good. A count of the week's numbers alone is not the work.")
+WHAT_THE_REPORT_SAYS = (
+    "Report to him in one short message: the number against the week before, what caused it, what you changed, "
+    "and the changes you propose that need his yes.")
+
+
 def asked_for(url: str) -> tuple[str, str] | None:
     if not url.startswith(ASKED_AT):
         return None
@@ -54,6 +63,7 @@ def session_brief(number: str, week: str, value: float | None, before: float | N
         f"{_against_the_week_before(compared)}.",
         "",
         WHAT_TO_FIND[number],
+        BRING_IT_DOWN,
         ("Fix what is in your power within the laws: a hook, a law, a tool, a script. A change to GitHub settings or "
          "anything outward-facing needs his yes first. Size anything too big to finish in this session with the "
          "delegating-work skill, and propose it to him rather than starting it."),
@@ -61,8 +71,8 @@ def session_brief(number: str, week: str, value: float | None, before: float | N
         ("Also read Fun Time's main verifier record, state/main_verifier_incidents.jsonl in its production checkout, "
          "for the week. A test it recorded as \"flaky\" a second time goes to him as the running-tests skill says."),
         "",
-        ("Report to him in one short message: the number against the week before, what you changed, and anything that "
-         "needs his yes. Follow every law in ~/.claude/CLAUDE.md and ~/.claude/engineering.md as any session does."),
+        f"{WHAT_THE_REPORT_SAYS} Follow every law in ~/.claude/CLAUDE.md and ~/.claude/engineering.md as any session "
+        "does.",
     ])
 
 
