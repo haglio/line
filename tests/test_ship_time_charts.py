@@ -128,3 +128,10 @@ def test_the_names_at_the_ends_of_lines_that_end_close_together_are_spread_apart
 
     heights = sorted(float(y) for y in re.findall(r"<text class=line-end x=[\d.]+ y=([\d.]+)>", chart))
     assert all(lower - upper >= ship_time_charts.END_WORDS_APART for upper, lower in itertools.pairwise(heights))
+
+
+def test_the_axis_leaves_room_for_the_widest_number_of_minutes():
+    character_w = 8
+    room = ship_time_charts.LEFT - 8
+
+    assert room >= character_w * len("1000 min")
