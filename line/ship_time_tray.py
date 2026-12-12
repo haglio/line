@@ -25,11 +25,13 @@ class OneAtATime:
         self._may_start = may_start
         self._has_ended: Callable[[], bool] = lambda: True
 
-    def in_background(self) -> None:
-        if self._has_ended() and self._may_start():
-            job = self._start(self._command, cwd=CHECKOUT,
+    def in_background(self, *more: str) -> bool:
+        starts = self._has_ended() and self._may_start()
+        if starts:
+            job = self._start([*self._command, *more], cwd=CHECKOUT,
                               **hidden_subprocess_kwargs(creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS))
             self._has_ended = lambda: job.poll() is not None
+        return starts
 
 
 def answer_a_press_of_work_on_this(request, work_asked: Callable[[str, str], object]) -> None:

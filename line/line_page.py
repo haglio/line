@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from app_support import haglio_settings, integration_runs, siblings
+from app_support.file_channel import publish_whole, read_whole
 from app_support.integration_runs import (
     AGAIN,
     ALL,
@@ -123,23 +124,22 @@ class Run:
 VERIFIER = "main verifier"
 
 
+def with_vanished_runs_ended(records: Iterable[RunRecord], still_going: Callable[[RunRecord], bool]) -> list[RunRecord]:
+    ended_when_last_seen = (record if record.ended is not None or still_going(record)
+                            else replace(record, ended=record.seen) if record.seen is not None else None
+                            for record in records)
+    return [record for record in ended_when_last_seen if record is not None]
+
+
 def runs_from(records: Iterable[RunRecord],
               still_going: Callable[[RunRecord], bool] = integration_runs.still_going) -> list[Run]:
     runs = []
-    for record in records:
-        if record.ended is not None:
-            ended, exit_code = record.ended, record.exit_code
-        elif still_going(record):
-            ended, exit_code = None, None
-        elif record.seen is not None:
-            ended, exit_code = record.seen, None
-        else:
-            continue
-        if ended is not None and record.got_the_machine is None:
+    for record in with_vanished_runs_ended(records, still_going):
+        if record.ended is not None and record.got_the_machine is None:
             continue
         who, kind = VERIFIER if record.checkout == VERIFYING_MAIN else who_of(record.branch), kind_of(record)
-        runs.append(Run(who, describe(record.what, kind), record.joined, ended, exit_code, record.got_the_machine,
-                        record.checkout, record.session, record.short, kind))
+        runs.append(Run(who, describe(record.what, kind), record.joined, record.ended, record.exit_code,
+                        record.got_the_machine, record.checkout, record.session, record.short, kind))
     return sorted(runs, key=lambda run: run.joined)
 
 
@@ -662,21 +662,41 @@ def session_names(projects: Path, worktrees: Path, checkouts: Iterable[str], ses
 
 
 WATCH_EVERY_S = 30
+KEPT_RUNS = "runs_as_last_heard.json"
+NEWS = "--news"
 
 
 def fun_time() -> Path:
     return siblings.project_dir("fun_time", haglio_settings.project_roots())
 
 
-def runs_in_view(folder: Path, *, since: datetime, now: datetime) -> list[Run]:
-    return [run for run in runs_from(integration_runs.read_runs(folder, since=since)) if run.in_view(since, now)]
+def _kept(kept: Path) -> list[RunRecord] | None:
+    try:
+        return [RunRecord.from_json(record) for record in json.loads(read_whole(kept))]
+    except (OSError, ValueError, TypeError):
+        return None
 
 
-def write_the_page(page: Path, days: int, refresh_s: int | None) -> None:
+def records_to_draw(folder: Path, kept: Path, *, since: datetime, news: bool,
+                    still_going: Callable[[RunRecord], bool] = integration_runs.still_going) -> list[RunRecord]:
+    as_last_heard = None if news else _kept(kept)
+    if as_last_heard is not None and all(record.ended or still_going(record) for record in as_last_heard):
+        return as_last_heard
+    records = with_vanished_runs_ended(integration_runs.read_runs(folder, since=since), still_going)
+    publish_whole(kept, json.dumps([record.to_json() for record in records]))
+    return records
+
+
+def runs_in_view(records: list[RunRecord], *, since: datetime, now: datetime) -> list[Run]:
+    return [run for run in runs_from(records) if run.in_view(since, now)]
+
+
+def write_the_page(page: Path, days: int, refresh_s: int | None, *, news: bool) -> None:
     now = datetime.now().astimezone()
     since = now - timedelta(days=days)
     checkout = fun_time()
-    runs = runs_in_view(integration_runs.runs_dir(checkout), since=since, now=now)
+    records = records_to_draw(integration_runs.runs_dir(checkout), page.parent / KEPT_RUNS, since=since, news=news)
+    runs = runs_in_view(records, since=since, now=now)
     names = session_names(PROJECTS, checkout / ".claude" / "worktrees", [run.checkout for run in runs],
                           [run.session for run in runs])
     page.parent.mkdir(parents=True, exist_ok=True)
@@ -699,8 +719,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--days", type=int, default=1)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--refresh", type=int, default=None, metavar="SECONDS")
+    parser.add_argument(NEWS, action="store_true", help="read Fun Time's runs again")
     args = parser.parse_args(argv)
-    write_the_page(args.out, args.days, args.refresh)
+    write_the_page(args.out, args.days, args.refresh, news=args.news)
     return 0
 
 

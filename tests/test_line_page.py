@@ -766,6 +766,18 @@ def test_each_refresh_draws_the_page_with_the_tool_as_it_is_on_disk_then(tmp_pat
     assert line_page.refresh_command(page, 1, None) == [*module, "--out", str(page), "--days", "1"]
 
 
+def test_the_page_is_written_from_the_runs_as_last_heard_unless_asked_for_the_news(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(line_page, "records_to_draw", lambda _folder, kept, **how: asked.append((kept, how["news"])) or [])
+    page = ["--out", str(tmp_path / "line.html")]
+
+    line_page.main(page)
+    line_page.main([*page, line_page.NEWS])
+
+    kept = tmp_path / line_page.KEPT_RUNS
+    assert asked == [(kept, False), (kept, True)]
+
+
 def test_a_short_runs_bar_never_reaches_into_the_next_runs_bar():
     now = T0 + timedelta(hours=2)
     quick = line_page.Run("main verifier", "1 test", T0, T0 + timedelta(seconds=10), exit_code=0, got_the_machine=T0)
@@ -805,9 +817,52 @@ def test_the_page_never_opens_the_records_of_runs_that_joined_days_before_the_vi
         write_run(tmp_path, record(f"claude/run-{days_ago}", joined=joined, pid=20 + days_ago,
                                    got_the_machine=minute(joined + 1), ended=minute(30), exit_code=0))
 
-    runs = line_page.runs_in_view(tmp_path, since=minute(-60), now=minute(60))
+    records = line_page.records_to_draw(tmp_path, tmp_path / "kept", since=minute(-60), news=True)
+    runs = line_page.runs_in_view(records, since=minute(-60), now=minute(60))
 
     assert [run.who for run in runs] == ["run 1", "run 0"]
+
+
+def _fun_time_with_a_run_going(tmp_path: Path) -> tuple[Path, RunRecord]:
+    runs = tmp_path / "integration_runs"
+    going = record("claude/quit-faster-1a2b3c", joined=0, got_the_machine=minute(1), pid=os.getpid(),
+                   process_started=process_started(os.getpid()), seen=minute(1))
+    write_run(runs, going)
+    return runs, going
+
+
+def test_the_page_drawn_again_shows_the_runs_as_last_heard_and_news_has_them_read_again(tmp_path):
+    runs, going = _fun_time_with_a_run_going(tmp_path)
+    kept = tmp_path / line_page.KEPT_RUNS
+    first = line_page.records_to_draw(runs, kept, since=minute(-60), news=False)
+    ended = replace(going, ended=minute(5), exit_code=0)
+    write_run(runs, ended)
+
+    drawn_again = line_page.records_to_draw(runs, kept, since=minute(-60), news=False)
+    on_news = line_page.records_to_draw(runs, kept, since=minute(-60), news=True)
+
+    assert (first, drawn_again, on_news) == ([going], [going], [ended])
+
+
+def test_a_run_whose_program_is_gone_is_read_once_more_and_kept_as_ended_when_last_seen(tmp_path):
+    runs, going = _fun_time_with_a_run_going(tmp_path)
+    kept = tmp_path / line_page.KEPT_RUNS
+    line_page.records_to_draw(runs, kept, since=minute(-60), news=True)
+    write_run(runs, replace(going, seen=minute(7)))
+
+    gone = line_page.records_to_draw(runs, kept, since=minute(-60), news=False, still_going=none_going)
+    drawn_again = line_page.records_to_draw(tmp_path / "nowhere", kept, since=minute(-60), news=False,
+                                            still_going=none_going)
+
+    assert gone == drawn_again == [replace(going, seen=minute(7), ended=minute(7))]
+
+
+def test_kept_runs_that_cannot_be_read_have_fun_times_records_read_again(tmp_path):
+    runs, going = _fun_time_with_a_run_going(tmp_path)
+    kept = tmp_path / line_page.KEPT_RUNS
+    kept.write_text("half a fi", encoding="utf-8")
+
+    assert line_page.records_to_draw(runs, kept, since=minute(-60), news=False) == [going]
 
 
 def _here(*parts: int) -> datetime:
