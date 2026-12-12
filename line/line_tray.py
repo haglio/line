@@ -13,12 +13,13 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from app_support import production_update
+from app_support import integration_runs, production_update
+from app_support.bell import ListeningBell
 from app_support.logging_utils import configure_logging, install_exception_logging
 from app_support.siblings import primary_checkout_of
 from app_support.subprocess_utils import hidden_subprocess_kwargs
 from app_support.win32 import TaskbarApp, set_app_user_model_id
-from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWebEngineCore import QWebEngineProfile
@@ -166,11 +167,13 @@ def open_window(page: Path, profile: QWebEngineProfile, copy: LineCopy,
 
 class LineWindow:
     def __init__(self, page: Path, *, open_window: Callable[[Path], QWidget], write_now: Callable[[], object],
-                 write_in_background: Callable[[], object], bring_to_front: Callable[[QWidget], object]):
+                 write_in_background: Callable[[], object], write_on_news: Callable[[], object],
+                 bring_to_front: Callable[[QWidget], object]):
         self.page = page
         self._open_window = open_window
         self._write_now = write_now
         self._write_in_background = write_in_background
+        self._write_on_news = write_on_news
         self._bring_to_front = bring_to_front
         self._window: QWidget | None = None
 
@@ -195,6 +198,10 @@ class LineWindow:
     def refresh(self) -> None:
         if self.is_open:
             self._write_in_background()
+
+    def hear_news(self) -> None:
+        if self.is_open:
+            self._write_on_news()
 
     def close(self) -> None:
         if self.is_open:
@@ -280,15 +287,40 @@ class Quitting:
 class _PageWriter:
     def __init__(self, page: Path, start: Callable[..., subprocess.Popen] = subprocess.Popen):
         self.page = page
-        self.in_background = OneAtATime(self._command(), start=start).in_background
+        self._writing = OneAtATime(self._command(), start=start)
+        self._news_waits = False
 
     def _command(self) -> list[str]:
         return line_page.refresh_command(self.page, 1, line_page.WATCH_EVERY_S)
 
+    def in_background(self) -> None:
+        if self._writing.in_background(*[line_page.NEWS] * self._news_waits):
+            self._news_waits = False
+
+    def on_news(self) -> None:
+        self._news_waits = True
+        self.in_background()
+
     def now(self) -> None:
         with contextlib.suppress(subprocess.TimeoutExpired, OSError):
-            subprocess.run(self._command(), cwd=CHECKOUT, timeout=line_page.WATCH_EVERY_S * 4, check=False,
+            subprocess.run([*self._command(), line_page.NEWS], cwd=CHECKOUT, timeout=line_page.WATCH_EVERY_S * 4, check=False,
                            **hidden_subprocess_kwargs())
+
+
+class RunNews(QObject):
+    _rang = Signal()
+
+    def __init__(self, runs: Path, hear: Callable[[], object]):
+        super().__init__()
+        self._hear = hear
+        self._rang.connect(self._hear_on_the_thread_line_runs_on, Qt.ConnectionType.QueuedConnection)
+        self._bell = ListeningBell(runs, on_ring=self._rang.emit)
+
+    def _hear_on_the_thread_line_runs_on(self) -> None:
+        self._hear()
+
+    def close(self) -> None:
+        self._bell.close()
 
 
 _ASKING_PATIENCE_S = 2.5
@@ -366,7 +398,7 @@ def _build_the_window(copy: LineCopy, loading: Loading) -> LineWindow:
                             page, profile, shown_as,
                             lambda number, week: open_the_work(copy.state, number, week, _open_in_its_app)),
                         write_now=writer.now, write_in_background=writer.in_background,
-                        bring_to_front=bring_to_front)
+                        write_on_news=writer.on_news, bring_to_front=bring_to_front)
     loading.say(opening_the_window)
     return window
 
@@ -425,6 +457,7 @@ def run_the_tray(app: QApplication, copy: LineCopy, *, open_now: bool) -> int:
     quitting.hand_back_after_the_hour(QTimer.singleShot)
     measuring = measuring_ship_time(copy.state)
     measuring.in_background()
+    runs = RunNews(integration_runs.runs_dir(line_page.fun_time()), window.hear_news)
     updates = watch_for_updates(copy, window, quit_this_copy=app.quit)
     kept_going = [every(line_page.WATCH_EVERY_S * 1000, window.refresh),
                   every(ship_time_tray.MEASURED_EVERY_MS, measuring.in_background),
@@ -435,6 +468,7 @@ def run_the_tray(app: QApplication, copy: LineCopy, *, open_now: bool) -> int:
         show_the_window()
     code = run_until_it_ends(app.exec)
     kept_going.clear()
+    runs.close()
     return code
 
 

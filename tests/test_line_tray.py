@@ -4,13 +4,16 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 import PySide6
 import pytest
+from app_support.bell import ring
 from app_support.testing import start_again_stand_in, update_waiting_for
+from app_support.threading_utils import wait_until
 from PySide6.QtCore import QEvent, QLibraryInfo, Qt, QUrl
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QWidget
@@ -119,6 +122,7 @@ def _window(tmp_path: Path, events: list[str]) -> tuple[line_tray.LineWindow, li
     window = line_tray.LineWindow(tmp_path / "line.html", open_window=open_window,
                                   write_now=lambda: events.append("written now"),
                                   write_in_background=lambda: events.append("written in background"),
+                                  write_on_news=lambda: events.append("written on news"),
                                   bring_to_front=lambda view: view.calls.append("brought to front"))
     return window, opened
 
@@ -183,13 +187,17 @@ def test_the_page_is_kept_fresh_only_while_its_window_is_open(tmp_path):
     events = []
     window, opened = _window(tmp_path, events)
 
-    window.refresh()
-    window.show()
-    window.refresh()
-    opened[0].close()
-    window.refresh()
+    def refresh_and_hear_news():
+        window.refresh()
+        window.hear_news()
 
-    assert events == ["written now", "opened line.html", "written in background"]
+    refresh_and_hear_news()
+    window.show()
+    refresh_and_hear_news()
+    opened[0].close()
+    refresh_and_hear_news()
+
+    assert events == ["written now", "opened line.html", "written in background", "written on news"]
 
 
 LINES_OWN_FILES = ("line_tray.py", "line_page.py", "icon.ico")
@@ -353,7 +361,8 @@ def test_a_window_he_closes_is_gone_so_the_next_show_opens_a_fresh_one(offscreen
         return opened[-1]
 
     window = line_tray.LineWindow(page, open_window=open_window, write_now=lambda: None,
-                                  write_in_background=lambda: None, bring_to_front=bring_to_front)
+                                  write_in_background=lambda: None, write_on_news=lambda: None,
+                                      bring_to_front=bring_to_front)
     try:
         window.show()
         assert opened[0].isVisible()
@@ -713,7 +722,7 @@ def test_the_page_is_written_now_by_a_hidden_console_child(tmp_path, monkeypatch
     line_tray._PageWriter(tmp_path / "line.html").now()
 
     (command, options), = ran
-    assert command == line_page.refresh_command(tmp_path / "line.html", 1, line_page.WATCH_EVERY_S)
+    assert command == [*line_page.refresh_command(tmp_path / "line.html", 1, line_page.WATCH_EVERY_S), line_page.NEWS]
     assert options["creationflags"] & subprocess.CREATE_NO_WINDOW
     assert options["startupinfo"].wShowWindow == 0
 
@@ -736,3 +745,40 @@ def test_the_page_is_written_in_the_background_by_one_hidden_child_at_a_time(tmp
     (command, options), = started
     assert command == line_page.refresh_command(tmp_path / "line.html", 1, line_page.WATCH_EVERY_S)
     assert options["startupinfo"].wShowWindow == 0
+
+
+def test_news_heard_while_the_page_is_being_written_has_fun_times_runs_read_at_the_next_writing(tmp_path):
+    commands = []
+    writing = {"over": True}
+
+    class _Writing:
+        def __init__(self, command, **_options):
+            commands.append(command[-1] == line_page.NEWS)
+
+        def poll(self):
+            return 0 if writing["over"] else None
+
+    writer = line_tray._PageWriter(tmp_path / "line.html", start=_Writing)
+
+    writer.in_background()
+    writing["over"] = False
+    writer.on_news()
+    writing["over"] = True
+    writer.in_background()
+    writer.in_background()
+    writer.on_news()
+
+    assert commands == [False, True, False, True]
+
+
+def test_news_of_a_run_reaches_line_on_its_own_thread_when_the_runs_bell_rings(offscreen_app, tmp_path):
+    heard_on = []
+    news = line_tray.RunNews(tmp_path, lambda: heard_on.append(threading.current_thread()))
+    try:
+        ring(tmp_path)
+
+        wait_until(lambda: heard_on, pump=QApplication.processEvents)
+    finally:
+        news.close()
+
+    assert heard_on == [threading.main_thread()]
