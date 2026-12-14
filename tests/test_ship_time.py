@@ -209,11 +209,11 @@ def minutes(n):
     return timedelta(minutes=n)
 
 
-def test_a_delivery_runs_from_the_first_go_ahead_to_the_last_merge_it_covered():
+def test_a_delivery_runs_from_the_last_go_ahead_before_its_first_merge_to_the_last_merge_it_covered():
     accepted = [T0, T0 + minutes(3)]
     merges = [T0 - minutes(30), T0 + minutes(20), T0 + minutes(50)]
 
-    assert ship_time.deliveries(accepted, merges) == [(T0, minutes(50))]
+    assert ship_time.deliveries(accepted, merges) == [(T0 + minutes(3), minutes(47))]
 
 
 def test_a_go_ahead_after_a_merge_starts_the_next_delivery():
