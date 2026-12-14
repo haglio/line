@@ -13,7 +13,7 @@ from shared_ui import palette, tooltip_look
 from shared_ui.icons_svg import svg_icon
 
 from line import line_page, session_lifetimes
-from line.ship_time_row import AroundTheChart
+from line.scorecard import AroundTheChart
 
 T0 = datetime(2026, 10, 10, 20, 0, tzinfo=UTC)
 

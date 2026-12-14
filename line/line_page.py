@@ -51,14 +51,14 @@ from shared_ui.spacing import (
 from shared_ui.type_scale import FONT_UI, SIZE_BODY, SIZE_SMALL, in_pixels
 
 from line.page_words import LABEL_BREAK, escaped, tip
-from line.sections import SECTION_SCRIPT, SECTION_STYLE, TIMELINE_HEADING, collapsible
-from line.session_lifetimes import SEEN_SESSIONS, Lifetime, app_sessions, archive_moments, lifetimes
-from line.ship_time_row import (
+from line.scorecard import (
     NOTHING_AROUND_THE_CHART,
     SHIP_TIME_STYLE,
     AroundTheChart,
     read_around_the_chart,
 )
+from line.sections import SECTION_SCRIPT, SECTION_STYLE, TIMELINE_HEADING, collapsible
+from line.session_lifetimes import SEEN_SESSIONS, Lifetime, app_sessions, archive_moments, lifetimes
 
 _SESSION_SUFFIX = re.compile(r"-[0-9a-f]{6}$")
 

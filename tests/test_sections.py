@@ -2,9 +2,9 @@ import re
 from datetime import UTC, datetime
 
 from line import line_page, sections
+from line.scorecard import MEASURING_WORDS, AroundTheChart, scorecard
 from line.ship_time import ShipTimeRecord
 from line.ship_time_charts import EVERY_WEEK_HEADING, GOT_THROUGH_HEADING, SHIP_TIME_HEADING
-from line.ship_time_row import MEASURING_WORDS, AroundTheChart, ship_time_row
 
 NOW = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)
 WEEKS = [{"week": "2026-W43", "deliveries": 2, "median_minutes": 84, "slowest_tenth_minutes": 120, "bug_reports": 1,
@@ -36,6 +36,11 @@ def test_every_part_of_the_window_has_a_heading_that_opens_and_closes_it():
                                SHIP_TIME_HEADING, GOT_THROUGH_HEADING, EVERY_WEEK_HEADING]
 
 
+def test_a_closed_part_hides_the_key_beside_its_heading():
+    assert ".section:not([open]) > summary .legend {{ display:none }}".replace("{{", "{").replace("}}", "}") \
+        in sections.SECTION_STYLE.replace("{{", "{").replace("}}", "}")
+
+
 def test_the_page_remembers_which_parts_were_closed():
     shown = page(ShipTimeRecord(WEEKS, []))
 
@@ -44,14 +49,14 @@ def test_the_page_remembers_which_parts_were_closed():
 
 
 def test_while_the_weeks_are_measured_the_row_shows_a_moving_bar_beside_its_words():
-    shown = ship_time_row(None, NOW)
+    shown = scorecard(None, NOW)
 
     assert MEASURING_WORDS in shown
     assert "class=loading-bar" in shown
 
 
 def test_a_record_measured_the_old_way_shows_the_bar_while_it_is_measured_again():
-    shown = ship_time_row(ShipTimeRecord(WEEKS, [], measured_the_way_it_is_today=False), NOW)
+    shown = scorecard(ShipTimeRecord(WEEKS, [], measured_the_way_it_is_today=False), NOW)
 
     assert "class=loading-bar" in shown
     assert "number-value" not in shown
