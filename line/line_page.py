@@ -59,6 +59,7 @@ from line.scorecard import (
 )
 from line.sections import SECTION_SCRIPT, SECTION_STYLE, TIMELINE_HEADING, collapsible
 from line.session_lifetimes import SEEN_SESSIONS, Lifetime, app_sessions, archive_moments, lifetimes
+from line.session_titles import TITLE_RECORD, title_in
 
 _SESSION_SUFFIX = re.compile(r"-[0-9a-f]{6}$")
 
@@ -639,14 +640,14 @@ def _last_title(transcript: Path) -> str | None:
         tail = handle.read().decode("utf-8", errors="replace")
     titles = []
     for line in tail.splitlines():
-        if '"custom-title"' not in line:
+        if f'"{TITLE_RECORD}"' not in line:
             continue
         try:
             record = json.loads(line)
         except ValueError:
             continue
-        if record.get("type") == "custom-title" and record.get("customTitle"):
-            titles.append(record["customTitle"])
+        if title := title_in(record):
+            titles.append(title)
     return titles[-1] if titles else None
 
 

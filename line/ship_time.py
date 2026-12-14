@@ -18,6 +18,7 @@ from app_support.file_channel import write_whole
 
 from line import to_production
 from line.github import GitHubDidNotAnswer, ask_github
+from line.session_titles import TITLE_RECORD, title_in
 
 LONGEST_DELIVERY = timedelta(hours=24)
 ONE_DELIVERY_SPREAD = timedelta(hours=6)
@@ -193,9 +194,6 @@ def his_text(record: dict) -> str | None:
     return words
 
 
-TITLE_RECORD = "custom-title"
-
-
 def _records(lines: Iterable[str]) -> Iterable[dict]:
     for line in lines:
         try:
@@ -210,8 +208,8 @@ def read_session(lines: Iterable[str], session: Session | None = None) -> Sessio
     session = Session() if session is None else session
     pr_creations = session.pull_requests_being_opened
     for record in _records(lines):
-        if record.get("type") == TITLE_RECORD:
-            session.title = str(record.get("customTitle") or "")
+        if (title := title_in(record)) is not None:
+            session.title = title
             continue
         blocks = _blocks(record) or []
         if record.get("type") == "assistant":
