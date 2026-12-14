@@ -86,6 +86,7 @@ def deliveries(accepted: Iterable[datetime], merges: Iterable[datetime]) -> list
             pending = pending[1:]
             continue
         first_merge = after[0]
+        start = max(go_ahead for go_ahead in pending if go_ahead < first_merge)
         pending = [go_ahead for go_ahead in pending if go_ahead > first_merge]
         same_delivery_until = min([first_merge + ONE_DELIVERY_SPREAD, *pending[:1]])
         found.append((start, max(merge for merge in after if merge <= same_delivery_until) - start))
@@ -375,7 +376,7 @@ def not_shipped_again(incidents: list[dict], fun_time: Path, run=subprocess.run)
 RECORD_NAME = "ship_time.json"
 WEEKS_MEASURED_THE_FIRST_TIME = 26
 WEEKS_MEASURED_AFTER_THAT = 2
-MEASURED_THE_WAY_IT_IS_TODAY = 3
+MEASURED_THE_WAY_IT_IS_TODAY = 4
 
 
 @dataclass(frozen=True)
