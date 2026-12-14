@@ -4,8 +4,8 @@ from pathlib import Path
 
 from app_support.work_on_this import new_session_link as claude_desktop_link
 
+from line.scorecard import ASKED_AT, NUMBER_NAMES, NumberThisWeek, shown_value
 from line.ship_time import RECORD_NAME, WORK_ON_THIS_OPENING, read_the_record
-from line.ship_time_row import ASKED_AT, NUMBER_NAMES, NumberThisWeek, shown_value
 
 WHERE_THE_TIME_GOES = (
     "Find where the time after his go-ahead went for that week's deliveries. The usual places are GitHub's checks and "
@@ -55,9 +55,9 @@ def _against_the_week_before(compared: NumberThisWeek) -> str:
 def session_brief(number: str, week: str, value: float | None, before: float | None) -> str:
     compared = NumberThisWeek(number, value, before)
     return "\n".join([
-        (f"{WORK_ON_THIS_OPENING} beside a number in Line's Ship Time row. Ship Time is "
-         "the time from his \"ship it\" to the change being delivered, measured beside the bugs he reports and the app "
-         "crashes; he wants both faster delivery and fewer bugs and crashes."),
+        (f"{WORK_ON_THIS_OPENING} beside a number in Line's Scorecard. The Scorecard "
+         "measures the time from his \"ship it\" to the change being delivered, beside the bugs and errors he reports "
+         "and the app crashes; he wants both faster delivery and fewer bugs, errors and crashes."),
         "",
         f'For the week {week} "{NUMBER_NAMES[number]}" was {shown_value(number, value)}, '
         f"{_against_the_week_before(compared)}.",

@@ -5,7 +5,7 @@ from shared_ui.palette import LOADING_ACCENT, LOADING_TROUGH, as_hex
 from shared_ui.spacing import BUTTON_RADIUS, GAP_DIALOG, GAP_MEDIUM, GAP_SMALL
 from shared_ui.type_scale import SIZE_BODY, in_pixels
 
-NUMBERS_HEADING = "Ship time"
+NUMBERS_HEADING = "Scorecard"
 TIMELINE_HEADING = "Timeline"
 CHEVRON_H = 14
 LOADING_BAR_H = 6
@@ -25,6 +25,7 @@ SECTION_STYLE = f"""
 .section > summary::-webkit-details-marker {{ display:none }}
 .section > summary h2 {{ font-size:{in_pixels(SIZE_BODY)}px; font-weight:bold; margin:0 }}
 .section > summary .legend {{ margin-left:auto }}
+.section:not([open]) > summary .legend {{ display:none }}
 .chevron {{ align-self:center; display:inline-flex; color:var(--ink2); transition:transform .15s }}
 .chevron * {{ fill:currentColor }}
 .section[open] > summary .chevron {{ transform:rotate(90deg) }}

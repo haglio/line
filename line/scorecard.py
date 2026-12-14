@@ -133,7 +133,7 @@ def _taken_back(rows: list[dict]) -> str:
     return f"<section class=taken-back><div class=taken-back-heading>{TAKEN_BACK_HEADING}</div><ul>{items}</ul></section>"
 
 
-def ship_time_row(record: ShipTimeRecord | None, now: datetime) -> str:
+def scorecard(record: ShipTimeRecord | None, now: datetime) -> str:
     if record is None or not record.measured_the_way_it_is_today:
         return collapsible(NUMBERS_SECTION, NUMBERS_HEADING, f"<div class=measuring>{MEASURING_WORDS}</div>{LOADING_BAR}")
     last, before = last_finished_weeks(record.weeks, now)
@@ -158,7 +158,7 @@ class AroundTheChart:
     ship_time: ShipTimeRecord | None = None
 
     def above_the_chart(self, now: datetime) -> str:
-        return ship_time_row(self.ship_time, now)
+        return scorecard(self.ship_time, now)
 
     def below_the_chart(self) -> str:
         return _weeks_of(self.ship_time)

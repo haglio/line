@@ -3,15 +3,15 @@ import re
 from datetime import UTC, datetime
 
 from line.page_words import NO_VALUE
-from line.ship_time import ShipTimeRecord
-from line.ship_time_row import (
+from line.scorecard import (
     MEASURING_WORDS,
     TAKEN_BACK_HEADING,
     WORK_ON_THIS,
     AroundTheChart,
     read_around_the_chart,
-    ship_time_row,
+    scorecard,
 )
+from line.ship_time import ShipTimeRecord
 
 NOW = datetime(2026, 11, 3, 12, tzinfo=UTC)
 WEEK_BEFORE = {"week": "2026-W43", "deliveries": 9, "median_minutes": 84, "slowest_tenth_minutes": 304,
@@ -23,7 +23,7 @@ THIS_WEEK = {"week": "2026-W45", "deliveries": 2, "median_minutes": 36, "slowest
 
 
 def row(*weeks, taken_back=()):
-    return ship_time_row(ShipTimeRecord(list(weeks), list(taken_back)), NOW)
+    return scorecard(ShipTimeRecord(list(weeks), list(taken_back)), NOW)
 
 
 def test_the_row_shows_the_last_finished_week_never_the_one_still_going():
@@ -67,7 +67,7 @@ def test_no_finished_week_yet_says_so():
 
 
 def test_before_the_first_measure_the_row_says_it_is_measuring():
-    assert MEASURING_WORDS in ship_time_row(None, NOW)
+    assert MEASURING_WORDS in scorecard(None, NOW)
 
 
 def test_a_change_taken_back_is_listed_with_its_number_title_and_day():

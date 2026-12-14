@@ -39,10 +39,10 @@ from line import (
     chromium_noise,
     line_page,
     page_words,
+    scorecard,
     session_lifetimes,
     ship_time,
     ship_time_charts,
-    ship_time_row,
     ship_time_tray,
     ship_time_work,
 )
@@ -57,7 +57,7 @@ from line.ship_time_tray import (
 PROGRAM = Path(__file__).resolve()
 ICON = CHECKOUT / "icon.ico"
 LINE_FILES = (PROGRAM, *(Path(module.__file__).resolve() for module in (
-    line_page, page_words, session_lifetimes, ship_time, ship_time_charts, ship_time_row, ship_time_tray,
+    line_page, page_words, session_lifetimes, ship_time, ship_time_charts, scorecard, ship_time_tray,
     ship_time_work)), ICON)
 WINDOW_SIZE = (1240, 860)
 ASFW_ANY = -1

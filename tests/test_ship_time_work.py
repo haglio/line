@@ -3,8 +3,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from line import ship_time_work
+from line.scorecard import NUMBER_NAMES
 from line.ship_time import RECORD_NAME
-from line.ship_time_row import NUMBER_NAMES
 
 BEFORE = {"week": "2026-W43", "median_minutes": 84}
 LAST = {"week": "2026-W44", "median_minutes": 144}

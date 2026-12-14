@@ -172,16 +172,20 @@
     },
     {
       "screen": [
-        "Ship time"
+        "Scorecard"
       ],
-      "his_word": "Ship Time",
-      "code_word": "ship time",
-      "id": "ship_time",
-      "thing": "the row across the top of the window with last week's numbers in four boxes",
+      "his_word": "Scorecard (2026-12-13)",
+      "code_word": "scorecard",
+      "id": "scorecard",
+      "thing": "the part across the top of the window with last week's numbers in four boxes",
       "code_today": [
-        "ship_time"
+        "scorecard"
       ],
-      "status": "agreed"
+      "status": "ruled",
+      "ruled": "2026-12-13, his \"sure fine\" to Scorecard for the part that holds much more than ship time",
+      "retired": [
+        "ship_time_row"
+      ]
     },
     {
       "screen": [
@@ -195,7 +199,7 @@
       "his_word": null,
       "code_word": "number",
       "id": "ship_time_number",
-      "thing": "one of the numbers in the four boxes of the Ship Time row, under its box's bold name: the median time and slowest tenth share a box, each with its value and how it compares with the week before",
+      "thing": "one of the numbers in the four boxes of the Scorecard, under its box's bold name: the median time and slowest tenth share a box, each with its value and how it compares with the week before",
       "code_today": [
         "number"
       ],
@@ -221,7 +225,7 @@
       "his_word": null,
       "code_word": "taken back",
       "id": "taken_back",
-      "thing": "the list under the Ship Time row of changes the main verifier took out of Fun Time that have not come back",
+      "thing": "the list under the Scorecard of changes the main verifier took out of Fun Time that have not come back",
       "code_today": [
         "taken_back"
       ],
@@ -273,7 +277,7 @@
       "his_word": "button",
       "code_word": "work on this",
       "id": "work_on_this",
-      "thing": "the button in a Ship Time number that got worse; it opens a new session in Claude Desktop with what to look into typed in",
+      "thing": "the button in a Scorecard number that got worse; it opens a new session in Claude Desktop with what to look into typed in",
       "code_today": [
         "work_on_this"
       ],
